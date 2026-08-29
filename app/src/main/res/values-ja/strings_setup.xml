@@ -188,12 +188,6 @@
     <!-- "Open usage access" -->
     <string name="setup_open_usage_access">使用状況へのアクセスを開く</string>
 
-    <!-- Appearance -->
-    <!-- "Appearance" -->
-    <string name="setup_appearance_title">外観</string>
-    <!-- "Wallpaper colours" -->
-    <string name="setup_wallpaper_colours">壁紙の色</string>
-
     <!-- Manual GitHub update check -->
     <!-- "Updates" -->
     <string name="setup_updates_title">アップデート</string>

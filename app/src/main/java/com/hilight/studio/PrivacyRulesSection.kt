@@ -16,8 +16,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -40,20 +44,16 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PrivacyRulesSection(
     rules: List<PrivacyRule>,
-    onAdd: () -> Unit,
     onToggle: (PrivacyRule) -> Unit,
     onEdit: (PrivacyRule) -> Unit,
     onTest: (PrivacyRule) -> Unit,
     onDelete: (PrivacyRule) -> Unit,
 ) {
-    PixelCard(tone = 2) {
-        SectionTitle(stringResource(R.string.privacy_section_title))
-        Caption(stringResource(R.string.privacy_intro))
-        Caption(stringResource(R.string.privacy_default_summary))
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.Add, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            ButtonLabel(stringResource(R.string.privacy_add))
+    if (rules.isNotEmpty()) {
+        PixelCard(tone = 2) {
+            SectionTitle(stringResource(R.string.privacy_section_title))
+            Caption(stringResource(R.string.privacy_intro))
+            Caption(stringResource(R.string.privacy_default_summary))
         }
     }
 
@@ -104,16 +104,26 @@ fun PrivacyRulesSection(
                 active = rule.enabled,
                 heightDp = 34,
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(onClick = { onEdit(rule) }, modifier = Modifier.weight(1f)) {
-                    ButtonLabel(stringResource(R.string.common_edit))
-                }
-                FilledTonalButton(onClick = { onTest(rule) }, modifier = Modifier.weight(1f)) {
-                    ButtonLabel(stringResource(R.string.common_test))
-                }
-                TextButton(onClick = { onDelete(rule) }, modifier = Modifier.weight(1f)) {
-                    ButtonLabel(stringResource(R.string.common_delete))
-                }
+            var showingActions by remember { mutableStateOf(false) }
+            FilledTonalButton(
+                onClick = { showingActions = true },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.MoreHoriz, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                ButtonLabel(stringResource(R.string.common_options))
+            }
+
+            if (showingActions) {
+                RuleActionsDialog(
+                    title = if (rule.activity == PrivacyActivity.MICROPHONE)
+                        stringResource(R.string.privacy_microphone_active)
+                    else stringResource(R.string.privacy_camera_active),
+                    onDismiss = { showingActions = false },
+                    onEdit = { onEdit(rule) },
+                    onTest = { onTest(rule) },
+                    onDelete = { onDelete(rule) },
+                )
             }
         }
     }

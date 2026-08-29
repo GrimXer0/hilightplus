@@ -282,9 +282,6 @@ class Store private constructor(private val app: Context) {
     )
     val transport: StateFlow<Transport> = _transport.asStateFlow()
 
-    private val _dynamicColor = MutableStateFlow(prefs.getBoolean("dynamicColor", true))
-    val dynamicColor: StateFlow<Boolean> = _dynamicColor.asStateFlow()
-
     private val _enabled = MutableStateFlow(prefs.getBoolean("enabled", false))
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
@@ -355,6 +352,9 @@ class Store private constructor(private val app: Context) {
 
     private val _privacyRules = MutableStateFlow(loadPrivacyRules())
     val privacyRules: StateFlow<List<PrivacyRule>> = _privacyRules.asStateFlow()
+
+    private val _bluetoothRules = MutableStateFlow(loadBluetoothRules())
+    val bluetoothRules: StateFlow<List<BluetoothRule>> = _bluetoothRules.asStateFlow()
 
     /**
      * Chats the listener has seen, newest first, across all apps.
@@ -721,11 +721,6 @@ class Store private constructor(private val app: Context) {
         }
     }
 
-    fun setDynamicColor(v: Boolean) {
-        _dynamicColor.value = v
-        prefs.edit().putBoolean("dynamicColor", v).apply()
-    }
-
     fun setAmbientTimeoutMs(v: Int) {
         _ambientTimeoutMs.value = v.coerceIn(5_000, Limits.AMBIENT_MAX_MS)
         prefs.edit().putInt("ambientTimeoutMs", _ambientTimeoutMs.value).apply()
@@ -894,6 +889,19 @@ class Store private constructor(private val app: Context) {
         pushCurrent(arm = false)
     }
 
+    fun upsertBluetoothRule(rule: BluetoothRule, replacing: BluetoothRule? = null) {
+        val stale = setOfNotNull(replacing?.id, rule.id)
+        val out = _bluetoothRules.value.filterNot { it.id in stale }.toMutableList()
+        out += rule
+        _bluetoothRules.value = out
+        saveBluetoothRules()
+    }
+
+    fun removeBluetoothRule(rule: BluetoothRule) {
+        _bluetoothRules.value = _bluetoothRules.value.filterNot { it.id == rule.id }
+        saveBluetoothRules()
+    }
+
     fun savePreset(name: String) {
         // The caller supplies the fallback name: it is user-visible text, and only a composable can
         // resolve it from resources. An empty name arriving here would be a bug in that caller.
@@ -981,9 +989,13 @@ class Store private constructor(private val app: Context) {
         }
     }
 
-    /** Chats seen for one app, newest first. What the rule editor's chat picker lists. */
+    /** Chats seen for one app (or distinct contacts across all apps), newest first. */
     fun conversationsFor(pkg: String): List<ConversationRef> =
-        _conversations.value.filter { it.pkg == pkg }
+        if (pkg == AppRule.ANY_APP) {
+            _conversations.value.distinctBy { ConversationMatch.normalise(it.name) }
+        } else {
+            _conversations.value.filter { it.pkg == pkg }
+        }
 
     /**
      * The rule [info] should fire, or null. Conversation rules win over the plain per-app one.
@@ -997,12 +1009,12 @@ class Store private constructor(private val app: Context) {
             .getOrNull()
 
     /**
-     * Waits for the next chat notification from [pkg], so the user picks a chat by messaging it.
+     * Waits for the next chat notification from [pkg] (or any app if ANY_APP), so the user picks a chat by messaging it.
      *
      * Learn mode is purely an observer of the stream [noteConversation] already sees, so arming it
      * cannot change which rules fire, or when.
      */
-    fun startLearning(pkg: String) {
+    fun startLearning(pkg: String = AppRule.ANY_APP) {
         _learned.value = null
         _learnTarget.value = pkg
     }
@@ -1060,8 +1072,17 @@ class Store private constructor(private val app: Context) {
             // that nothing downstream — including the rule the user is about to create — has to know.
             val ref = info.toRef()?.let { r -> r.copy(key = r.key?.takeIf { it.isNotBlank() }) }
                 ?: return@onMain
-            captureLearned(ref)
-            val merged = withConversation(_conversations.value, ref)
+            captureLearned(ref, info.sender)
+            var merged = withConversation(_conversations.value, ref)
+            if (info.isGroup && !info.sender.isNullOrBlank() && info.sender != ref.name) {
+                val senderRef = ConversationRef(
+                    pkg = info.pkg,
+                    name = info.sender,
+                    isGroup = false,
+                    lastSeenMs = ref.lastSeenMs,
+                )
+                merged = withConversation(merged, senderRef)
+            }
             if (merged == _conversations.value) return@onMain
             _conversations.value = merged
             conversationsDirty = true
@@ -1091,9 +1112,21 @@ class Store private constructor(private val app: Context) {
      * The first sighting wins and disarms the wait, so a busy phone cannot walk the user's choice on
      * to whichever chat happened to speak next while they were reading the dialog.
      */
-    private fun captureLearned(ref: ConversationRef) {
-        if (_learnTarget.value != ref.pkg) return
-        _learned.value = ref
+    private fun captureLearned(ref: ConversationRef, sender: String? = null) {
+        val target = _learnTarget.value ?: return
+        if (target != ref.pkg && target != AppRule.ANY_APP) return
+        val nameToUse = if (target == AppRule.ANY_APP && !sender.isNullOrBlank()) sender else ref.name
+        val isGroupToUse = if (target == AppRule.ANY_APP && !sender.isNullOrBlank()) false else ref.isGroup
+        _learned.value = if (target == AppRule.ANY_APP) {
+            ConversationRef(
+                pkg = AppRule.ANY_APP,
+                name = nameToUse,
+                isGroup = isGroupToUse,
+                lastSeenMs = ref.lastSeenMs,
+            )
+        } else {
+            ref
+        }
         _learnTarget.value = null
     }
 
@@ -1115,7 +1148,7 @@ class Store private constructor(private val app: Context) {
     private fun healKey(rule: AppRule, info: MessageInfo): AppRule {
         val key = info.shortcutId
         if (key.isNullOrBlank()) return rule
-        if (!rule.isConversationRule || !rule.conversationKey.isNullOrBlank()) return rule
+        if (!rule.isConversationRule || !rule.conversationKey.isNullOrBlank() || rule.isCatchAll) return rule
         val healed = rule.copy(conversationKey = key)
         // The rule may have been edited or deleted while the alert was still in flight; a slot that is
         // no longer there must not be recreated from a stale copy.
@@ -1289,6 +1322,88 @@ class Store private constructor(private val app: Context) {
             source = AlertSource.NOTIFICATION,
             faceDownGated = rule.onlyWhenFaceDown,
         )
+    }
+
+    /** Finds a matching Bluetooth rule for [address] and [event], prioritizing exact device matches over catch-all. */
+    fun findBluetoothRule(address: String, event: BluetoothEvent): BluetoothRule? {
+        val active = _bluetoothRules.value.filter { it.enabled && it.event == event }
+        return active.firstOrNull { it.deviceAddress.equals(address, ignoreCase = true) }
+            ?: active.firstOrNull { it.isAnyDevice }
+    }
+
+    fun noteBluetoothRuleFired(rule: BluetoothRule, atMs: Long = System.currentTimeMillis()) {
+        onMain {
+            _lastMatch.value = _lastMatch.value + (rule.id to atMs)
+            lastMatchDirty = true
+            scheduleFlush()
+        }
+    }
+
+    /** Dispatches a Bluetooth event to trigger matching rules. */
+    fun onBluetoothEvent(address: String, name: String, event: BluetoothEvent) {
+        if (Looper.myLooper() != main.looper) {
+            main.post { onBluetoothEvent(address, name, event) }
+            return
+        }
+        val rule = findBluetoothRule(address, event) ?: return
+        if (!_enabled.value) return
+        if (rule.onlyWhenScreenOff && screenOn()) {
+            noteBluetoothRuleFired(rule)
+            return
+        }
+        if (rule.onlyWhenFaceDown && !isFaceDownNow()) {
+            noteBluetoothRuleFired(rule)
+            return
+        }
+        if (_respectDnd.value && inDoNotDisturb()) {
+            noteBluetoothRuleFired(rule)
+            return
+        }
+        if (guardState().alertSuppression() != null) return
+
+        noteBluetoothRuleFired(rule)
+        val color = if (rule.randomColor) randomColor() else rule.color
+        holdAlert(
+            alert = Bridge.alertJson(
+                id = Bridge.nextAlertId(),
+                pattern = rule.pattern,
+                color = color,
+                durationMs = rule.durationMs,
+                speedMs = rule.speedMs,
+                brightness = rule.brightness,
+                source = AlertSource.BLUETOOTH,
+            ),
+            durationMs = rule.durationMs,
+            arm = false,
+            preview = null,
+            source = AlertSource.BLUETOOTH,
+            faceDownGated = rule.onlyWhenFaceDown,
+        )
+    }
+
+    /** Lists bonded Bluetooth devices if permission is granted. */
+    fun getBondedBluetoothDevices(): List<BluetoothDeviceRef> {
+        return runCatching {
+            val bm = app.getSystemService(android.bluetooth.BluetoothManager::class.java)
+            val adapter = bm?.adapter ?: return emptyList()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                app.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                return emptyList()
+            }
+            adapter.bondedDevices?.map { device ->
+                val name = device.alias ?: device.name ?: device.address
+                BluetoothDeviceRef(device.address, name)
+            }?.sortedBy { it.name.lowercase() } ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
+
+    private fun inDoNotDisturb(): Boolean {
+        val nm = app.getSystemService(android.app.NotificationManager::class.java) ?: return false
+        val filter = nm.currentInterruptionFilter
+        return filter == android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY ||
+            filter == android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS ||
+            filter == android.app.NotificationManager.INTERRUPTION_FILTER_NONE
     }
 
     /**
@@ -2894,6 +3009,22 @@ class Store private constructor(private val app: Context) {
         val a = JSONArray()
         _privacyRules.value.forEach { a.put(it.toPrefsJson()) }
         prefs.edit().putString("privacyRules", a.toString()).apply()
+    }
+
+    private fun loadBluetoothRules(): List<BluetoothRule> =
+        prefs.getString("bluetoothRules", null)?.let { raw ->
+            runCatching {
+                val a = JSONArray(raw)
+                (0 until a.length()).mapNotNull { i ->
+                    runCatching { BluetoothRule.fromJson(a.getJSONObject(i)) }.getOrNull()
+                }
+            }.getOrNull()
+        } ?: emptyList()
+
+    private fun saveBluetoothRules() {
+        val a = JSONArray()
+        _bluetoothRules.value.forEach { a.put(it.toPrefsJson()) }
+        prefs.edit().putString("bluetoothRules", a.toString()).apply()
     }
 
     private fun loadConversations(): List<ConversationRef> =

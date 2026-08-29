@@ -72,7 +72,7 @@ private const val ADB_PHONE_RESET =
         "[ \"${'$'}x\" = app_process32 ] || [ \"${'$'}x\" = app_process64 ]; } && " +
         "[ \"${'$'}{2:-x}\" = / ] && " +
         "[ \"${'$'}{3:-x}\" = com.hilight.core.AdbHelper ]; } || " +
-        "[ \"${'$'}{1:-x}\" = com.hilight.studio:hilight ]; then " +
+        "[ \"${'$'}{1:-x}\" = com.grimxero.hilightplus:hilight ]; then " +
         "kill -TERM ${'$'}p 2>/dev/null || exit 1; live=1; fi; done; " +
         "[ -n \"${'$'}live\" ] && sleep 0.1; i=${'$'}((i + 1)); done; " +
         "[ -z \"${'$'}live\" ] || exit 1"
@@ -89,7 +89,7 @@ private const val ADB_PHONE_RESET_CMD =
         "[ ${'$'}x = app_process32 ] || [ ${'$'}x = app_process64 ]; } && " +
         "[ ${'$'}{2:-x} = / ] && " +
         "[ ${'$'}{3:-x} = com.hilight.core.AdbHelper ]; } || " +
-        "[ ${'$'}{1:-x} = com.hilight.studio:hilight ]; then " +
+        "[ ${'$'}{1:-x} = com.grimxero.hilightplus:hilight ]; then " +
         "kill -TERM ${'$'}p 2>/dev/null || exit 1; live=1; fi; done; " +
         "[ ${'$'}live = 1 ] && sleep 0.1; i=${'$'}((i + 1)); done; " +
         "[ ${'$'}live = 0 ] || exit 1"
@@ -113,7 +113,7 @@ const val ADB_RESET =
 const val ADB_COMMAND =
     "adb shell '$ADB_PHONE_RESET; " +
         "instance=adb-${'$'}(cat /proc/sys/kernel/random/uuid); " +
-        "CLASSPATH=${'$'}(pm path com.hilight.studio | head -1 | cut -d: -f2) " +
+        "CLASSPATH=${'$'}(pm path com.grimxero.hilightplus | head -1 | cut -d: -f2) " +
         "nohup app_process / com.hilight.core.AdbHelper --owner adb " +
         "--instance \"${'$'}instance\" --exclusive > /data/local/tmp/hilight.log 2>&1 &'"
 
@@ -121,7 +121,7 @@ const val ADB_COMMAND =
 const val ADB_COMMAND_CMD =
     "adb shell \"$ADB_PHONE_RESET_CMD; " +
         "instance=adb-${'$'}(cat /proc/sys/kernel/random/uuid); " +
-        "CLASSPATH=${'$'}(pm path com.hilight.studio | head -1 | cut -d: -f2) " +
+        "CLASSPATH=${'$'}(pm path com.grimxero.hilightplus | head -1 | cut -d: -f2) " +
         "nohup app_process / com.hilight.core.AdbHelper --owner adb " +
         "--instance ${'$'}instance --exclusive > /data/local/tmp/hilight.log 2>&1 &\""
 
@@ -138,7 +138,6 @@ fun SetupScreen(store: Store) {
     val shizukuState by store.shizuku.state.collectAsStateWithLifecycle()
     val rootState by store.root.state.collectAsStateWithLifecycle()
     val priority by store.priority.collectAsStateWithLifecycle()
-    val dynamicColor by store.dynamicColor.collectAsStateWithLifecycle()
     val timeoutMs by store.ambientTimeoutMs.collectAsStateWithLifecycle()
     val quietEnabled by store.quietEnabled.collectAsStateWithLifecycle()
     val quietStart by store.quietStart.collectAsStateWithLifecycle()
@@ -339,39 +338,7 @@ fun SetupScreen(store: Store) {
             )
         }
     } else {
-        PixelCard(tone = 2) {
-            SectionTitle(stringResource(R.string.setup_privileged_title))
-            Caption(stringResource(R.string.setup_privileged_body))
-            val selectable = listOf(Transport.AUTO, Transport.SHIZUKU, Transport.ADB)
-            val transportLabels = selectable.associateWith { stringResource(it.labelRes) }
-            SegmentedSelector(
-                options = selectable,
-                selected = transport.takeIf { it in selectable } ?: Transport.AUTO,
-                label = { transportLabels.getValue(it) },
-                onSelect = { store.setTransport(it) },
-            )
-            if (transport == Transport.AUTO) Caption(stringResource(R.string.setup_transport_auto_note))
-            if (rootState == RootBackend.State.DENIED || rootState == RootBackend.State.ERROR) {
-                Caption(
-                    store.root.errorText()
-                        ?: stringResource(R.string.setup_root_error_body)
-                )
-                TextButton(onClick = store::retryRoot) {
-                    ButtonLabel(stringResource(R.string.setup_root_retry))
-                }
-            }
-        }
-
-        AnimatedContent(
-            targetState = transport,
-            transitionSpec = { fadeIn(tween(180)).togetherWith(fadeOut(tween(120))) },
-            label = "transportCards",
-        ) { t ->
-            Column {
-                if (t != Transport.ADB) ShizukuCard(store, shizukuState)
-                if (t != Transport.SHIZUKU) AdbCard(ctx)
-            }
-        }
+        ShizukuCard(store, shizukuState)
     }
 
     PixelCard {
@@ -426,13 +393,6 @@ fun SetupScreen(store: Store) {
         Caption(stringResource(R.string.setup_usage_body))
         FilledTonalButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) {
             ButtonLabel(stringResource(R.string.setup_open_usage_access))
-        }
-    }
-
-    PixelCard {
-        SectionTitle(stringResource(R.string.setup_appearance_title))
-        ToggleRow(stringResource(R.string.setup_wallpaper_colours), dynamicColor) {
-            store.setDynamicColor(it)
         }
     }
 
@@ -709,39 +669,7 @@ private fun ShizukuCard(store: Store, state: ShizukuBackend.State) {
     }
 }
 
-@Composable
-private fun AdbCard(ctx: Context) {
-    PixelCard {
-        SectionTitle(stringResource(R.string.adb_title))
-        Caption(stringResource(R.string.adb_body))
-        Text(
-            ADB_COMMAND,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    MaterialTheme.colorScheme.surfaceContainerHighest,
-                    MaterialTheme.shapes.medium,
-                )
-                .padding(14.dp),
-        )
-        Caption(stringResource(R.string.adb_shells_note))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(onClick = { copy(ctx, ADB_COMMAND, R.string.adb_copied) }) {
-                ButtonLabel(stringResource(R.string.adb_copy))
-            }
-            TextButton(onClick = { copy(ctx, ADB_COMMAND_CMD, R.string.adb_copied_cmd) }) {
-                ButtonLabel(stringResource(R.string.adb_copy_cmd))
-            }
-        }
-        Caption(stringResource(R.string.adb_verify_note))
-        TextButton(onClick = { share(ctx, ADB_COMMAND) }) {
-            ButtonLabel(stringResource(R.string.adb_send))
-        }
-    }
-}
+
 
 // The confirmation is a resource rather than a string because these run from a click, outside
 // composition. "hilight" is the clipboard's own label for the clip, not something a reader sees.
@@ -792,7 +720,7 @@ private fun postSelfTestNotification(ctx: Context) {
         android.app.Notification.Builder(ctx, "selftest")
             .setContentTitle(ctx.getString(R.string.setup_selftest_title))
             .setContentText(ctx.getString(R.string.setup_selftest_body))
-            .setSmallIcon(R.drawable.hilight_logo)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setAutoCancel(true)
             .build()
     )

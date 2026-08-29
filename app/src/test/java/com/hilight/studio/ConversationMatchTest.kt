@@ -590,4 +590,88 @@ class ConversationMatchTest {
         // unless it brought a stable id with it, which is all the matcher needs
         assertTrue(ConversationMatch.isMatchable(convoRule(name = SMILEY, key = "chat-9")))
     }
+
+    // ---------------------------------------------------------------- global contact rules & discord
+
+    @Test
+    fun `global contact rule matches across different messaging apps`() {
+        val globalAlice = AppRule(
+            pkg = AppRule.ANY_APP,
+            label = "Any app",
+            conversationName = "Alice",
+        )
+        val rules = listOf(globalAlice)
+
+        // WhatsApp notification from Alice
+        val whatsappNotif = notif(pkg = WHATSAPP, sender = "Alice")
+        assertEquals(globalAlice.id, ConversationMatch.resolve(rules, whatsappNotif)?.id)
+
+        // Telegram notification from Alice
+        val telegramNotif = notif(pkg = TELEGRAM, sender = "Alice")
+        assertEquals(globalAlice.id, ConversationMatch.resolve(rules, telegramNotif)?.id)
+
+        // Discord DM notification from Alice
+        val discordDm = notif(pkg = DISCORD, title = "Alice", sender = "Alice", isMessagingStyle = false)
+        assertEquals(globalAlice.id, ConversationMatch.resolve(rules, discordDm)?.id)
+    }
+
+    @Test
+    fun `global contact rule matches Discord channel notification when groups included`() {
+        val globalAlice = AppRule(
+            pkg = AppRule.ANY_APP,
+            label = "Any app",
+            conversationName = "Alice",
+            includeGroups = true,
+        )
+        val rules = listOf(globalAlice)
+
+        // Discord channel notification: sender is Alice, conversationTitle is #general
+        val discordChannel = notif(
+            pkg = DISCORD,
+            sender = "Alice",
+            conversationTitle = "#general, My Server",
+            title = "Alice (#general, My Server)",
+            isMessagingStyle = false,
+        )
+        assertEquals(globalAlice.id, ConversationMatch.resolve(rules, discordChannel)?.id)
+    }
+
+    @Test
+    fun `global contact rule ignores Discord channel notification when groups excluded`() {
+        val globalAlice = AppRule(
+            pkg = AppRule.ANY_APP,
+            label = "Any app",
+            conversationName = "Alice",
+            includeGroups = false,
+        )
+        val rules = listOf(globalAlice)
+
+        val discordChannel = notif(
+            pkg = DISCORD,
+            sender = "Alice",
+            conversationTitle = "#general, My Server",
+            title = "Alice (#general, My Server)",
+            isMessagingStyle = false,
+        )
+        assertNull(ConversationMatch.resolve(rules, discordChannel))
+    }
+
+    @Test
+    fun `global contact rule beats generic app rule`() {
+        val globalAlice = AppRule(
+            pkg = AppRule.ANY_APP,
+            label = "Any app",
+            conversationName = "Alice",
+        )
+        val discordApp = appRule(pkg = DISCORD)
+        val rules = listOf(discordApp, globalAlice)
+
+        // Notification from Alice on Discord matches Alice's rule
+        val aliceOnDiscord = notif(pkg = DISCORD, sender = "Alice", title = "Alice", isMessagingStyle = false)
+        assertEquals(globalAlice.id, ConversationMatch.resolve(rules, aliceOnDiscord)?.id)
+
+        // Notification from Bob on Discord matches Discord's generic app rule
+        val bobOnDiscord = notif(pkg = DISCORD, sender = "Bob", title = "Bob", isMessagingStyle = false)
+        assertEquals(discordApp.id, ConversationMatch.resolve(rules, bobOnDiscord)?.id)
+    }
 }

@@ -58,8 +58,19 @@ enum class Pattern(
 enum class Trigger { NOTIFICATION, FOREGROUND }
 
 enum class AlertSource(val key: String) {
-    NOTIFICATION("notification"), PREVIEW("preview"), FOREGROUND("foreground")
+    NOTIFICATION("notification"), PREVIEW("preview"), FOREGROUND("foreground"), BLUETOOTH("bluetooth")
 }
+
+enum class BluetoothEvent(val key: String, @StringRes val labelRes: Int, @StringRes val shortLabelRes: Int) {
+    CONNECT("connect", R.string.bluetooth_event_connect, R.string.bluetooth_event_connect_short),
+    DISCONNECT("disconnect", R.string.bluetooth_event_disconnect, R.string.bluetooth_event_disconnect_short);
+
+    companion object {
+        fun of(key: String) = entries.firstOrNull { it.key == key } ?: CONNECT
+    }
+}
+
+data class BluetoothDeviceRef(val address: String, val name: String)
 
 /** A continuous Android privacy operation observed by the privileged renderer. */
 enum class PrivacyActivity(val key: String, val appOp: String) {
@@ -343,6 +354,74 @@ data class PrivacyRule(
                     .coerceIn(0.05f, 1f),
             )
         }
+    }
+}
+
+/** One Bluetooth device connect/disconnect lighting rule. */
+data class BluetoothRule(
+    val deviceAddress: String = ANY_DEVICE,
+    val deviceName: String = "",
+    val event: BluetoothEvent = BluetoothEvent.CONNECT,
+    val enabled: Boolean = true,
+    val pattern: Pattern = Pattern.PULSE,
+    val randomColor: Boolean = false,
+    val color: Int = 0xFF2979FF.toInt(),
+    val durationMs: Int = 8_000,
+    val speedMs: Int = 800,
+    val brightness: Float = 1f,
+    val onlyWhenScreenOff: Boolean = false,
+    val onlyWhenFaceDown: Boolean = false,
+) {
+    val isAnyDevice: Boolean get() = deviceAddress == ANY_DEVICE
+    val id: String get() = "$deviceAddress|${event.name}"
+ 
+    fun toPrefsJson(): JSONObject = JSONObject().apply {
+        put("deviceAddress", deviceAddress)
+        put("deviceName", deviceName)
+        put("event", event.name)
+        put("enabled", enabled)
+        put("pattern", pattern.key)
+        put("randomColor", randomColor)
+        put("color", color.toUInt().toLong())
+        put("durationMs", durationMs)
+        put("speedMs", speedMs)
+        put("brightness", brightness.toDouble())
+        put("onlyWhenScreenOff", onlyWhenScreenOff)
+        put("onlyWhenFaceDown", onlyWhenFaceDown)
+    }
+ 
+    companion object {
+        const val ANY_DEVICE = "*"
+ 
+        fun default(
+            deviceAddress: String = ANY_DEVICE,
+            deviceName: String = "",
+            event: BluetoothEvent = BluetoothEvent.CONNECT,
+        ): BluetoothRule = BluetoothRule(
+            deviceAddress = deviceAddress,
+            deviceName = deviceName,
+            event = event,
+            color = when (event) {
+                BluetoothEvent.CONNECT -> 0xFF2979FF.toInt()     // Vivid blue
+                BluetoothEvent.DISCONNECT -> 0xFFFF9100.toInt()  // Amber
+            },
+        )
+ 
+        fun fromJson(o: JSONObject): BluetoothRule = BluetoothRule(
+            deviceAddress = o.optString("deviceAddress", ANY_DEVICE),
+            deviceName = o.optString("deviceName", ""),
+            event = runCatching { BluetoothEvent.valueOf(o.optString("event", "CONNECT")) }
+                .getOrDefault(BluetoothEvent.CONNECT),
+            enabled = o.optBoolean("enabled", true),
+            pattern = Pattern.of(o.optString("pattern", "pulse")),
+            randomColor = o.optBoolean("randomColor", false),
+            color = o.optLong("color", 0xFF2979FFL).toInt(),
+            durationMs = o.optInt("durationMs", 8_000).coerceIn(1_000, Limits.RULE_MAX_MS),
+            speedMs = o.optInt("speedMs", 800).coerceIn(100, 10_000),
+            brightness = o.optDouble("brightness", 1.0).toFloat().coerceIn(0.05f, 1f),
+            onlyWhenScreenOff = o.optBoolean("onlyWhenScreenOff", false),
+            onlyWhenFaceDown = o.optBoolean("onlyWhenFaceDown", false),
+        )
     }
 }
 

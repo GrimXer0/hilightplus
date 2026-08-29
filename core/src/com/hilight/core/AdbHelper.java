@@ -35,6 +35,7 @@ import org.json.JSONObject;
  * File ownership matters: on external storage a file keeps its creator's UID, and a file created
  * here would be unreadable by the app. The app creates both files; we only overwrite in place.
  */
+@Deprecated
 public final class AdbHelper {
 
     private static final long POLL_MS = 100;
@@ -57,29 +58,10 @@ public final class AdbHelper {
     private boolean engineStopped;
     private boolean rendererTargetEstablished;
 
+    @Deprecated
     public static void main(String[] args) {
-        try {
-            LaunchConfig config = parseLaunchConfig(args);
-            int actualUid = android.os.Process.myUid();
-            if (!ownerMatchesUid(config.owner, actualUid)) {
-                throw new IllegalArgumentException(
-                        "--owner " + config.owner + " does not match process uid " + actualUid);
-            }
-            // This fixed path deliberately does not depend on owner or bridge directory: ADB and
-            // root transports must contend for the same kernel-held claim before either Engine is
-            // constructed, let alone started.
-            try (SingletonClaim ignored = SingletonClaim.acquire(
-                    new File(SINGLETON_LOCK_PATH))) {
-                new AdbHelper(
-                        new File(config.dir),
-                        config.owner,
-                        config.instanceId,
-                        config.exclusive).run();
-            }
-        } catch (Throwable t) {
-            t.printStackTrace();
-            System.exit(1);
-        }
+        System.err.println("AdbHelper is deprecated and disabled.");
+        System.exit(1);
     }
 
     /** Strict parsing is part of the safety boundary; an anonymous helper may never own LEDs. */
@@ -195,10 +177,13 @@ public final class AdbHelper {
                     path,
                     PosixFileAttributeView.class,
                     LinkOption.NOFOLLOW_LINKS);
-            if (view == null) throw new IOException("renderer lock has no POSIX permission view");
+            if (view == null) {
+                path.toFile().setReadable(true, false);
+                path.toFile().setWritable(true, false);
+                return;
+            }
             try {
                 view.setPermissions(crossUid);
-                return;
             } catch (IOException | RuntimeException chmodFailure) {
                 // A shell process cannot chmod an already-correct root-owned 0666 inode, although
                 // it can safely open and lock it. Verify the actual mode before accepting that

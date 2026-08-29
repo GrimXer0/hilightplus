@@ -19,7 +19,7 @@ object Bridge {
 
     private const val TAG = "HiLightBridge"
     const val DIR_NAME = "hilight"
-    const val DEVICE_DIR = "/storage/emulated/0/Android/data/com.hilight.studio/files/hilight"
+    const val DEVICE_DIR = "/storage/emulated/0/Android/data/com.grimxero.hilightplus/files/hilight"
     private val statusCache = BridgeStatusCache()
 
     private fun dir(ctx: Context): File =

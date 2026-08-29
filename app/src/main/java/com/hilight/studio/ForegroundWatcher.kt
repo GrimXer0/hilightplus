@@ -194,7 +194,7 @@ class ForegroundWatcher : Service() {
                     }
                 )
             )
-            .setSmallIcon(R.drawable.hilight_logo)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setOngoing(true)
             .build()
     }

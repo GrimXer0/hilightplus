@@ -16,10 +16,15 @@
 <resources>
 
     <!-- The screen itself -->
-    <string name="rules_section_title">Per-app rules</string>
+    <string name="rules_section_title">Per-app &amp; contact rules</string>
     <string name="rules_intro_apps">Choose an app, then what HiLight does when it notifies you — or while it is open.</string>
-    <string name="rules_intro_messaging">Messaging apps go one step further: a colour for a single contact or chat.</string>
+    <string name="rules_intro_messaging">You can also set a colour for a single contact across any messaging app.</string>
     <string name="rules_add">Add app rule</string>
+    <string name="rules_add_contact">Add contact rule</string>
+    <string name="rules_intro_contact">Set a colour for a specific contact or chat across any app (WhatsApp, Discord, SMS, etc.).</string>
+    <string name="rules_add_bluetooth">Add Bluetooth device rule</string>
+    <string name="rules_intro_bluetooth">Light up when connecting or disconnecting from specific Bluetooth devices.</string>
+    <string name="rules_add_rule">Add rule</string>
 
     <!-- One rule card. The summary line is "pattern · when it fires": %1$s is a pattern name from
          strings_common.xml or rules_random_colour, %2$s one of the two trigger phrases below. Those
@@ -46,7 +51,7 @@
 
     <!-- The editor. %1$s is the app, %2$s the chat, for a rule about one conversation. -->
     <string name="rules_editor_title_chat">%1$s › %2$s</string>
-    <string name="rules_per_chat_notifications_only">Per-chat rules fire on notifications.</string>
+    <string name="rules_per_chat_notifications_only">Per-contact rules fire on notifications.</string>
     <string name="rules_trigger_notification">On notification</string>
     <string name="rules_trigger_foreground">While open</string>
     <string name="rules_trigger_pair_hint">Each app can have one notification rule and one while-open rule.</string>
@@ -78,22 +83,16 @@
          rules_match_by_name is the app whose chat could be renamed. -->
     <string name="rules_match_by_id">Matched by chat id, which survives the chat being renamed.</string>
     <string name="rules_match_id_dropped">The stored chat id is dropped when you save, and a fresh one is learned the next time that chat messages.</string>
-    <string name="rules_match_by_name">Matched by name, so renaming the chat in %1$s can stop it matching.</string>
+    <string name="rules_match_by_name">Matched by name, so renaming the contact in %1$s can stop it matching.</string>
     <string name="rules_relearn_chat">Re-learn this chat</string>
     <string name="rules_relearn_hint">Forgets the stored chat id and matches on the name instead, taking up the new id the next time that chat messages — the repair for an id changed by a reinstall or a restored backup.</string>
 
-    <!-- Whole app or one chat, asked before the editor opens. %1$s is the app. -->
-    <string name="chat_scope_title">What should this rule cover?</string>
-    <string name="chat_scope_whole_app">All notifications from %1$s</string>
-    <string name="chat_scope_whole_app_hint">Any chat, any sender.</string>
-    <string name="chat_scope_one_chat">One contact or chat</string>
-    <string name="chat_scope_one_chat_hint">A colour for them alone, chosen from the chats HiLight has seen.</string>
-
-    <!-- The chat picker. %1$s is the app throughout. -->
-    <string name="chat_picker_title">Choose a chat</string>
-    <string name="chat_picker_intro">Which chat in %1$s this rule watches.</string>
-    <string name="chat_seen_list_header">Chats HiLight has seen, newest first.</string>
+    <!-- The chat / contact picker. %1$s is the app throughout. -->
+    <string name="chat_picker_title">Choose a contact</string>
+    <string name="chat_picker_intro">Choose a contact or chat to assign a lighting rule to.</string>
+    <string name="chat_seen_list_header">Contacts &amp; chats HiLight has seen, newest first.</string>
     <string name="chat_no_chats_yet">No chats to list yet: HiLight has not seen a message from %1$s.</string>
+    <string name="chat_no_chats_yet_any">No contacts or chats seen yet: HiLight has not seen any messages yet.</string>
     <string name="chat_badge_group">Group</string>
     <string name="chat_last_message">Last message %1$s</string>
 
@@ -106,12 +105,13 @@
     <!-- Waiting for a message to arrive, and the chat that arrived. %1$s is the app, then the chat. -->
     <string name="chat_listening">Listening</string>
     <string name="chat_waiting">Waiting for the next message from %1$s…</string>
+    <string name="chat_waiting_any">Waiting for the next message from any app…</string>
     <string name="chat_waiting_hint">Open the chat you want and send something, or wait for them to write.</string>
     <string name="chat_stop_waiting">Stop waiting</string>
     <string name="chat_captured">Captured: %1$s — use this?</string>
     <string name="chat_captured_has_id">This chat came with a stable id, so renaming it will not break the rule.</string>
     <string name="chat_captured_no_id">No chat id came with it, so the rule will match on the name.</string>
-    <string name="chat_use_this">Use this chat</string>
+    <string name="chat_use_this">Use this contact</string>
     <string name="chat_wait_another">Wait for another</string>
 
     <!-- Shown instead of the wait when the notification listener is switched off. Saying
@@ -124,7 +124,7 @@
 
     <!-- Told when a chat or a contact cannot be turned into a rule at all -->
     <string name="chat_contact_no_name">That contact had no name to read. Try one of the other two ways.</string>
-    <string name="chat_unusable">That chat has no name HiLight can compare and no stable id either, so a rule for it could never fire. A rule for the whole app still works.</string>
+    <string name="chat_unusable">That contact has no name HiLight can compare and no stable id either, so a rule for it could never fire.</string>
 
     <!--
         How long ago a chat last spoke, or a rule last matched.
@@ -190,4 +190,19 @@
     <string name="privacy_one_minute_cap">Stops immediately when use ends. One uninterrupted use can signal for at most 1 minute.</string>
     <string name="privacy_replace_warning">Saving will replace the existing rule for this activity and app.</string>
 
+    <!-- Bluetooth device rules -->
+    <string name="bluetooth_section_title">Bluetooth device rules</string>
+    <string name="bluetooth_event_connect">Connected</string>
+    <string name="bluetooth_event_disconnect">Disconnected</string>
+    <string name="bluetooth_event_connect_short">connected</string>
+    <string name="bluetooth_event_disconnect_short">disconnected</string>
+    <string name="bluetooth_device_any">Any Bluetooth device</string>
+    <string name="bluetooth_device_any_caption">Matches any connected or disconnected Bluetooth device</string>
+    <string name="bluetooth_picker_title">Choose a Bluetooth device</string>
+    <string name="bluetooth_no_paired_devices">No paired Bluetooth devices found</string>
+    <string name="bluetooth_permission_needed">Bluetooth permission is needed to see paired devices</string>
+    <string name="bluetooth_grant_permission">Grant permission</string>
+    <string name="bluetooth_rule_device_label">Device</string>
+    <string name="bluetooth_rule_event_label">Trigger event</string>
+    <string name="bluetooth_replace_warning">An existing rule already covers this Bluetooth device and event. Saving will replace it.</string>
 </resources>

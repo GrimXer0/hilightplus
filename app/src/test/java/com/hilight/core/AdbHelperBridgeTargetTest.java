@@ -108,7 +108,12 @@ public final class AdbHelperBridgeTargetTest {
         File target = File.createTempFile("hilight-renderer-target-", ".lock");
         File link = new File(target.getParentFile(), target.getName() + "-link");
         try {
-            Files.createSymbolicLink(link.toPath(), target.toPath());
+            try {
+                Files.createSymbolicLink(link.toPath(), target.toPath());
+            } catch (IOException | UnsupportedOperationException e) {
+                // Symlink creation requires elevated privilege on Windows
+                return;
+            }
 
             assertThrows(
                     IOException.class,

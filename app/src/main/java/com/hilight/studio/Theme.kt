@@ -1,15 +1,12 @@
 package com.hilight.studio
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +23,7 @@ import androidx.compose.ui.unit.sp
  * springy motion, the tonal card stack, the pill navigation — is in PixelUi.kt.
  */
 
-/** Used when the user turns wallpaper colours off, or on a device without dynamic colour. */
+/** Used on devices without dynamic colour. */
 private val FallbackDark = darkColorScheme(
     primary = Color(0xFFB69DFF),
     onPrimary = Color(0xFF2B1667),
@@ -48,20 +45,6 @@ private val FallbackDark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF343238),
     outline = Color(0xFF938F99),
     outlineVariant = Color(0xFF48454E),
-)
-
-private val FallbackLight = lightColorScheme(
-    primary = Color(0xFF5B3FBF),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8DDFF),
-    onPrimaryContainer = Color(0xFF21005D),
-    secondary = Color(0xFF006876),
-    secondaryContainer = Color(0xFFB0EDFB),
-    background = Color(0xFFFEF7FF),
-    surface = Color(0xFFFEF7FF),
-    surfaceContainer = Color(0xFFF2ECF4),
-    surfaceContainerHigh = Color(0xFFECE6EE),
-    surfaceContainerHighest = Color(0xFFE6E0E9),
 )
 
 /** Rounder than stock Material 3 — Pixel's system surfaces sit around 28-32dp. */
@@ -90,16 +73,13 @@ private val PixelTypography = Typography().let { base ->
 
 @Composable
 fun HiLightTheme(
-    dynamicColor: Boolean = true,
-    dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val scheme: ColorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> FallbackDark
-        else -> FallbackLight
+    val scheme: ColorScheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        dynamicDarkColorScheme(ctx)
+    } else {
+        FallbackDark
     }
     MaterialTheme(
         colorScheme = scheme,

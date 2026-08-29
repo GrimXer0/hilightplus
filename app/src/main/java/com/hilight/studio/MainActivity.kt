@@ -31,8 +31,18 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -67,8 +77,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         val store = Store.get(this)
         setContent {
-            val dynamic by store.dynamicColor.collectAsStateWithLifecycle()
-            HiLightTheme(dynamicColor = dynamic) {
+            HiLightTheme {
                 App(store)
             }
         }
@@ -136,12 +145,12 @@ private fun App(store: Store) {
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(
-                            painter = painterResource(R.drawable.hilight_logo),
+                            painter = painterResource(R.drawable.ic_launcher_foreground),
                             contentDescription = "HiLight Studio logo",
                             modifier = Modifier.size(32.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("HiLight", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
                     }
                 },
                 actions = {
@@ -163,49 +172,115 @@ private fun App(store: Store) {
                 scrollBehavior = scrollBehavior,
             )
         },
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = {
-                            if (tab != t) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            tabIndex = t.ordinal
-                        },
-                        icon = { Icon(t.icon, contentDescription = stringResource(t.labelRes)) },
-                        label = { Text(stringResource(t.labelRes)) },
-                        alwaysShowLabel = true,
-                    )
+    ) { pad ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = pad.calculateTopPadding()),
+        ) {
+            // tabs slide in the direction of travel, like the system's pagers
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = {
+                    val forward = targetState.ordinal > initialState.ordinal
+                    val dir = if (forward) 1 else -1
+                    (slideInHorizontally(tween(320)) { w -> dir * w / 8 } + fadeIn(tween(220)))
+                        .togetherWith(
+                            slideOutHorizontally(tween(320)) { w -> -dir * w / 8 } + fadeOut(tween(160))
+                        )
+                },
+                label = "tab",
+                modifier = Modifier.fillMaxSize(),
+            ) { current ->
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    when (current) {
+                        Tab.LIVE -> LiveScreen(store)
+                        Tab.AMBIENT -> AmbientScreen(store)
+                        Tab.APPS -> AppRulesScreen(store)
+                        Tab.SETUP -> SetupScreen(store)
+                    }
+                    Spacer(Modifier.height(110.dp))
                 }
             }
-        },
-    ) { pad ->
-        // tabs slide in the direction of travel, like the system's pagers
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = {
-                val forward = targetState.ordinal > initialState.ordinal
-                val dir = if (forward) 1 else -1
-                (slideInHorizontally(tween(320)) { w -> dir * w / 8 } + fadeIn(tween(220)))
-                    .togetherWith(
-                        slideOutHorizontally(tween(320)) { w -> -dir * w / 8 } + fadeOut(tween(160))
-                    )
-            },
-            label = "tab",
-            modifier = Modifier.padding(pad),
-        ) { current ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
+
+            // Floating pill navbar with transparent surroundings
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 36.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                when (current) {
-                    Tab.LIVE -> LiveScreen(store)
-                    Tab.AMBIENT -> AmbientScreen(store)
-                    Tab.APPS -> AppRulesScreen(store)
-                    Tab.SETUP -> SetupScreen(store)
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 8.dp,
+                    shadowElevation = 12.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        Tab.entries.forEach { t ->
+                            val selected = tab == t
+                            val backgroundColor = if (selected) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                Color.Transparent
+                            }
+                            val contentColor = if (selected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .weight(if (selected) 1.6f else 1f)
+                                    .clip(CircleShape)
+                                    .background(backgroundColor)
+                                    .clickable {
+                                        if (!selected) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        tabIndex = t.ordinal
+                                    }
+                                    .padding(vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = t.icon,
+                                    contentDescription = stringResource(t.labelRes),
+                                    tint = contentColor,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                AnimatedVisibility(
+                                    visible = selected,
+                                    enter = fadeIn() + expandHorizontally(),
+                                    exit = fadeOut() + shrinkHorizontally(),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(t.labelRes),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = contentColor,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                Spacer(Modifier.height(28.dp))
             }
         }
     }

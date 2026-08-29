@@ -119,10 +119,6 @@
     <string name="setup_usage_body">Only for \"while open\" rules.</string>
     <string name="setup_open_usage_access">Open usage access</string>
 
-    <!-- Appearance -->
-    <string name="setup_appearance_title">Appearance</string>
-    <string name="setup_wallpaper_colours">Wallpaper colours</string>
-
     <!-- Manual GitHub update check -->
     <string name="setup_updates_title">Updates</string>
     <string name="setup_updates_installed">Installed %1$s</string>

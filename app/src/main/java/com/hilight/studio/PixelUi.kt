@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -445,13 +449,21 @@ fun <T> SegmentedSelector(
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().selectableGroup()) {
         options.forEachIndexed { i, option ->
             SegmentedButton(
+                modifier = Modifier.weight(1f),
                 selected = option == selected,
                 onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     onSelect(option)
                 },
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
-                label = { Text(label(option), style = MaterialTheme.typography.labelLarge) },
+                label = {
+                    Text(
+                        label(option),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                },
             )
         }
     }
@@ -568,4 +580,75 @@ fun formatDuration(ms: Int): String = when {
     // where that is what a reader expects.
     ms >= 1_000 -> stringResource(R.string.duration_seconds_fraction, "%.1f".format(ms / 1000f))
     else -> stringResource(R.string.duration_ms, ms)
+}
+
+@Composable
+fun RuleActionChoice(
+    icon: ImageVector,
+    title: String,
+    body: String? = null,
+    onClick: () -> Unit,
+) {
+    PixelCard(modifier = Modifier.padding(horizontal = 0.dp), tone = 1, onClick = onClick) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null)
+            }
+            Column {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (body != null) {
+                    Caption(body)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RuleActionsDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit,
+    onTest: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RuleActionChoice(
+                    icon = Icons.Rounded.Edit,
+                    title = stringResource(R.string.common_edit),
+                    onClick = {
+                        onDismiss()
+                        onEdit()
+                    },
+                )
+                RuleActionChoice(
+                    icon = Icons.Rounded.PlayArrow,
+                    title = stringResource(R.string.common_test),
+                    onClick = {
+                        onDismiss()
+                        onTest()
+                    },
+                )
+                RuleActionChoice(
+                    icon = Icons.Rounded.Delete,
+                    title = stringResource(R.string.common_delete),
+                    onClick = {
+                        onDismiss()
+                        onDelete()
+                    },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { ButtonLabel(stringResource(R.string.common_cancel)) }
+        },
+    )
 }

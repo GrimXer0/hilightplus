@@ -89,6 +89,7 @@
     <string name="common_edit">Edit</string>
     <string name="common_test">Test</string>
     <string name="common_delete">Delete</string>
+    <string name="common_options">Options</string>
     <string name="common_continue">Continue</string>
     <string name="common_keep_it_short">Keep it short</string>
     <string name="common_none">none</string>

@@ -9,7 +9,7 @@ class RootCommandTest {
     @Test
     fun `root launch is detached and explicitly owned`() {
         val start = RootCommand.start(
-            "/storage/emulated/0/Android/data/com.hilight.studio/files/hilight",
+            "/storage/emulated/0/Android/data/com.grimxero.hilightplus/files/hilight",
             "root-instance-1",
         )
 

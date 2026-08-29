@@ -76,44 +76,6 @@ import kotlinx.coroutines.withContext
  * notifications, which is exactly how a per-contact rule ends up never firing.
  */
 
-/** Which of the two shapes of rule the user is adding, chosen before the editor opens. */
-enum class RuleScope { WHOLE_APP, ONE_CHAT }
-
-/**
- * Apps worth offering a per-chat rule for before any message from them has been seen.
- *
- * This is only a hint for the first run. Once a message has arrived the learned list answers the same
- * question far better, so an app missing from here loses nothing permanently — it simply does not get
- * the extra step until HiLight has watched it notify once. The list exists so that a brand new install
- * can still offer "one contact or chat" for WhatsApp, which is what most people came for.
- */
-object MessagingApps {
-
-    private val KNOWN = setOf(
-        "com.whatsapp",
-        "com.whatsapp.w4b",
-        "org.telegram.messenger",
-        "org.telegram.messenger.web",
-        "org.thunderdog.challegram",            // Telegram X
-        "org.thoughtcrime.securesms",           // Signal
-        "com.google.android.apps.messaging",    // Google Messages
-        "com.google.android.gm",                // Gmail: senders read as conversations too
-        "com.facebook.orca",                    // Messenger
-        "com.instagram.android",
-        "com.discord",
-        "com.Slack",
-        "com.microsoft.teams",
-        "com.snapchat.android",
-        "com.viber.voip",
-        "jp.naver.line.android",
-        "com.tencent.mm",                       // WeChat
-        "com.skype.raider",
-        "im.vector.app",                        // Element
-    )
-
-    fun looksLikeMessaging(pkg: String): Boolean = pkg in KNOWN
-}
-
 /**
  * The chat a rule already names, as HiLight last saw it, or null if it has never been seen.
  *
@@ -124,12 +86,12 @@ object MessagingApps {
 fun knownConversation(rule: AppRule, known: List<ConversationRef>): ConversationRef? {
     if (!rule.isConversationRule) return null
     val byKey = rule.conversationKey?.takeIf { it.isNotBlank() }?.let { key ->
-        known.firstOrNull { it.pkg == rule.pkg && it.key == key }
+        known.firstOrNull { (it.pkg == rule.pkg || rule.isCatchAll) && it.key == key }
     }
     if (byKey != null) return byKey
     val want = ConversationMatch.normalise(rule.conversationName)
     if (want.isEmpty()) return null
-    return known.firstOrNull { it.pkg == rule.pkg && ConversationMatch.normalise(it.name) == want }
+    return known.firstOrNull { (it.pkg == rule.pkg || rule.isCatchAll) && ConversationMatch.normalise(it.name) == want }
 }
 
 /**
@@ -189,65 +151,6 @@ fun ConversationBadge(text: String) {
 }
 
 /**
- * The step between picking an app and the rule editor: whole app, or one chat inside it.
- *
- * Only shown where a per-chat rule could actually work, so that the common case of "flash for this
- * app" stays a single tap.
- */
-@Composable
-fun RuleScopeDialog(appLabel: String, onDismiss: () -> Unit, onPick: (RuleScope) -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge,
-        confirmButton = {
-            TextButton(onClick = onDismiss) { ButtonLabel(stringResource(R.string.common_cancel)) }
-        },
-        title = { Text(stringResource(R.string.chat_scope_title)) },
-        text = {
-            Column {
-                ScopeRow(
-                    icon = Icons.Rounded.Apps,
-                    title = stringResource(R.string.chat_scope_whole_app, appLabel),
-                    subtitle = stringResource(R.string.chat_scope_whole_app_hint),
-                    onClick = { onPick(RuleScope.WHOLE_APP) },
-                )
-                ScopeRow(
-                    icon = Icons.Rounded.Person,
-                    title = stringResource(R.string.chat_scope_one_chat),
-                    subtitle = stringResource(R.string.chat_scope_one_chat_hint),
-                    onClick = { onPick(RuleScope.ONE_CHAT) },
-                )
-            }
-        },
-    )
-}
-
-@Composable
-private fun ScopeRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null)
-        }
-        Column {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Caption(subtitle)
-        }
-    }
-}
-
-/**
  * Picks the chat for a per-conversation rule, by list, by contact, or by waiting for a message.
  *
  * [onPicked] hands back a [ConversationRef] rather than a name so that the caller can keep the stable
@@ -271,10 +174,9 @@ fun ConversationPickerDialog(
     // list live: a chat learned while the dialog is open should appear without reopening it.
     val chats = remember(allConversations, pkg) { store.conversationsFor(pkg) }
 
-    // Both of these are single global slots in the store, so anything they hold for another app
-    // belongs to some other screen and must not be shown here.
-    val captured = learned?.takeIf { it.pkg == pkg }
-    val waiting = learnTarget == pkg && captured == null
+    // When pkg is ANY_APP, any learned chat belongs here.
+    val captured = learned?.takeIf { pkg == AppRule.ANY_APP || it.pkg == pkg }
+    val waiting = (learnTarget == pkg || (pkg == AppRule.ANY_APP && learnTarget != null)) && captured == null
 
     // The card has to go on rendering the capture while it animates away, and the flow behind it has
     // already gone empty by then — consuming a capture clears it — so the last one is held locally.
@@ -332,13 +234,14 @@ fun ConversationPickerDialog(
     fun accept(ref: ConversationRef) {
         val asRule = AppRule(
             pkg = pkg,
-            label = pkg,
-            conversationKey = ref.key,
+            label = appLabel,
+            conversationKey = if (pkg == AppRule.ANY_APP) null else ref.key,
             conversationName = ref.name,
+            conversationIsGroup = ref.isGroup,
         )
         if (ConversationMatch.isMatchable(asRule)) {
             unusable = false
-            onPicked(ref)
+            onPicked(if (pkg == AppRule.ANY_APP) ref.copy(pkg = AppRule.ANY_APP, key = null) else ref)
         } else {
             unusable = true
         }
@@ -361,7 +264,7 @@ fun ConversationPickerDialog(
             // could never match anything. Better to say so here than to save a rule that stays dark.
             val ref = name?.let { ConversationRef(pkg = pkg, name = it) }
             if (ref == null || !ConversationMatch.isMatchable(
-                    AppRule(pkg = pkg, label = pkg, conversationName = ref.name)
+                    AppRule(pkg = pkg, label = appLabel, conversationName = ref.name)
                 )
             ) {
                 contactFailed = true
@@ -396,7 +299,7 @@ fun ConversationPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
-                    Caption(stringResource(R.string.chat_picker_intro, appLabel))
+                    Caption(stringResource(R.string.chat_picker_intro))
                 }
 
                 item {
@@ -451,6 +354,7 @@ fun ConversationPickerDialog(
                                 } else {
                                     WaitingBlock(
                                         appLabel = appLabel,
+                                        isAnyApp = pkg == AppRule.ANY_APP,
                                         onStop = { store.stopLearning() },
                                     )
                                 }
@@ -470,7 +374,10 @@ fun ConversationPickerDialog(
                         )
                     }
                     item {
-                        Caption(stringResource(R.string.chat_no_chats_yet, appLabel))
+                        Caption(
+                            if (pkg == AppRule.ANY_APP) stringResource(R.string.chat_no_chats_yet_any)
+                            else stringResource(R.string.chat_no_chats_yet, appLabel)
+                        )
                     }
                 } else {
                     item { Caption(stringResource(R.string.chat_seen_list_header)) }
@@ -548,10 +455,11 @@ private fun NoAccessBlock(onOpenSettings: () -> Unit, onStop: (() -> Unit)?) {
 
 /** Shown while [Store.startLearning] is armed and no message has arrived yet. */
 @Composable
-private fun WaitingBlock(appLabel: String, onStop: () -> Unit) {
+private fun WaitingBlock(appLabel: String, isAnyApp: Boolean = false, onStop: () -> Unit) {
     LivePill(stringResource(R.string.chat_listening), ok = true)
     Text(
-        stringResource(R.string.chat_waiting, appLabel),
+        if (isAnyApp) stringResource(R.string.chat_waiting_any)
+        else stringResource(R.string.chat_waiting, appLabel),
         style = MaterialTheme.typography.bodyLarge,
     )
     Caption(stringResource(R.string.chat_waiting_hint))

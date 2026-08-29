@@ -130,6 +130,8 @@
     <string name="common_test">テスト</string>
     <!-- "Delete" -->
     <string name="common_delete">削除</string>
+    <!-- "Options" -->
+    <string name="common_options">オプション</string>
     <!-- "Continue" -->
     <string name="common_continue">続行</string>
     <!-- "Keep it short" — declining the longer duration, so it reads as "leave it as it is" -->

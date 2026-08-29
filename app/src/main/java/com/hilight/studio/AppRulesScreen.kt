@@ -32,6 +32,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -52,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -85,17 +93,19 @@ fun AppRulesScreen(store: Store) {
     val ctx = LocalContext.current
     val rules by store.rules.collectAsStateWithLifecycle()
     val privacyRules by store.privacyRules.collectAsStateWithLifecycle()
+    val bluetoothRules by store.bluetoothRules.collectAsStateWithLifecycle()
     val conversations by store.conversations.collectAsStateWithLifecycle()
     val lastMatch by store.lastMatch.collectAsStateWithLifecycle()
     val faceDownNoticeAccepted by store.faceDownNoticeAccepted.collectAsStateWithLifecycle()
     val faceDownState by store.faceDownState.collectAsStateWithLifecycle()
     val faceDownSensorAvailable = remember(ctx) { ForegroundWatcher.hasFaceDownSensor(ctx) }
     var picking by remember { mutableStateOf(false) }
-    var scoping by remember { mutableStateOf<InstalledApp?>(null) }
-    var pickingChatIn by remember { mutableStateOf<InstalledApp?>(null) }
+    var pickingGlobalContact by remember { mutableStateOf(false) }
+    var pickingBluetoothDevice by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<RuleEditorState?>(null) }
     var copyingFrom by remember { mutableStateOf<AppRule?>(null) }
     var editingPrivacy by remember { mutableStateOf<PrivacyRule?>(null) }
+    var editingBluetoothRule by remember { mutableStateOf<BluetoothRule?>(null) }
     var choosingPrivacyActivity by remember { mutableStateOf(false) }
     var privacyPrefilledApp by remember { mutableStateOf<InstalledApp?>(null) }
     var pickingPrivacyAppFor by remember { mutableStateOf<PrivacyActivity?>(null) }
@@ -112,14 +122,16 @@ fun AppRulesScreen(store: Store) {
         }
     }
 
+    var choosingRuleType by remember { mutableStateOf(false) }
+
     PixelCard(tone = 2) {
         SectionTitle(stringResource(R.string.rules_section_title))
         Caption(stringResource(R.string.rules_intro_apps))
         Caption(stringResource(R.string.rules_intro_messaging))
-        Button(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { choosingRuleType = true }, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.Add, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            ButtonLabel(stringResource(R.string.rules_add))
+            ButtonLabel(stringResource(R.string.rules_add_rule))
         }
     }
 
@@ -163,15 +175,43 @@ fun AppRulesScreen(store: Store) {
 
     PrivacyRulesSection(
         rules = privacyRules,
-        onAdd = {
-            privacyPrefilledApp = null
-            choosingPrivacyActivity = true
-        },
         onToggle = { store.upsertPrivacyRule(it.copy(enabled = !it.enabled), replacing = it) },
         onEdit = { editingPrivacy = it },
         onTest = { store.preview(it.pattern, it.color, it.speedMs, it.brightness, it.lightMs) },
         onDelete = store::removePrivacyRule,
     )
+
+    BluetoothRulesSection(
+        rules = bluetoothRules,
+        lastMatch = lastMatch,
+        onToggle = { store.upsertBluetoothRule(it.copy(enabled = !it.enabled), replacing = it) },
+        onEdit = { editingBluetoothRule = it },
+        onTest = { store.preview(it.pattern, it.color, it.speedMs, it.brightness, it.durationMs) },
+        onDelete = store::removeBluetoothRule,
+    )
+
+    if (choosingRuleType) {
+        AddRuleTypeDialog(
+            onDismiss = { choosingRuleType = false },
+            onPickAppRule = {
+                choosingRuleType = false
+                picking = true
+            },
+            onPickContactRule = {
+                choosingRuleType = false
+                pickingGlobalContact = true
+            },
+            onPickBluetoothRule = {
+                choosingRuleType = false
+                pickingBluetoothDevice = true
+            },
+            onPickPrivacyRule = {
+                choosingRuleType = false
+                privacyPrefilledApp = null
+                choosingPrivacyActivity = true
+            },
+        )
+    }
 
     if (picking) {
         AppPickerDialog(
@@ -179,47 +219,27 @@ fun AppRulesScreen(store: Store) {
             onDismiss = { picking = false },
             onPick = { app ->
                 picking = false
-                // The scope step only appears where a per-chat rule could actually fire, so the
-                // ordinary "flash for this app" rule still costs one tap for everything else.
-                if (offersConversations(store, app)) scoping = app
-                else startWholeAppRule(app)
+                startWholeAppRule(app)
             },
         )
     }
 
-    scoping?.let { app ->
-        RuleScopeDialog(
-            appLabel = app.label,
-            onDismiss = { scoping = null },
-            onPick = { scope ->
-                scoping = null
-                when (scope) {
-                    RuleScope.WHOLE_APP -> startWholeAppRule(app)
-                    RuleScope.ONE_CHAT -> pickingChatIn = app
-                }
-            },
-        )
-    }
-
-    pickingChatIn?.let { app ->
+    if (pickingGlobalContact) {
+        val anyAppLabel = stringResource(R.string.rules_any_app)
         ConversationPickerDialog(
             store = store,
-            pkg = app.pkg,
-            appLabel = app.label,
-            onDismiss = { pickingChatIn = null },
+            pkg = AppRule.ANY_APP,
+            appLabel = anyAppLabel,
+            onDismiss = { pickingGlobalContact = false },
             onPicked = { ref ->
-                pickingChatIn = null
-                // The label stays the app's own and the chat travels beside it: the card shows the
-                // app as an overline above the chat, and the matcher needs the two kept apart.
+                pickingGlobalContact = false
                 val fresh = AppRule(
-                    pkg = app.pkg,
-                    label = app.label,
-                    conversationKey = ref.key,
+                    pkg = AppRule.ANY_APP,
+                    label = anyAppLabel,
+                    conversationKey = null,
                     conversationName = ref.name,
                     conversationIsGroup = ref.isGroup,
                 )
-                // A chat that already has a rule opens that rule instead of a blank one. Both share
-                // an id, so saving the blank one would overwrite the colour already chosen for them.
                 val stored = rules.firstOrNull { it.id == fresh.id }
                 editing = RuleEditorState(stored ?: fresh, isNew = stored == null)
             },
@@ -320,17 +340,37 @@ fun AppRulesScreen(store: Store) {
             onTest = { store.preview(it.pattern, it.color, it.speedMs, it.brightness, it.lightMs) },
         )
     }
-}
 
-/**
- * Should picking [app] offer the extra "one contact or chat" step?
- *
- * Never for the catch-all: a conversation rule is only ever resolved within one package, so one
- * attached to the "any app" sentinel could not match anything and would look broken instead.
- */
-private fun offersConversations(store: Store, app: InstalledApp): Boolean =
-    app.pkg != AppRule.ANY_APP &&
-        (store.conversationsFor(app.pkg).isNotEmpty() || MessagingApps.looksLikeMessaging(app.pkg))
+    if (pickingBluetoothDevice) {
+        BluetoothDevicePickerDialog(
+            store = store,
+            onDismiss = { pickingBluetoothDevice = false },
+            onPick = { device ->
+                pickingBluetoothDevice = false
+                val fresh = BluetoothRule.default(device.address, device.name)
+                val stored = bluetoothRules.firstOrNull { it.id == fresh.id }
+                editingBluetoothRule = stored ?: fresh
+            },
+        )
+    }
+
+    editingBluetoothRule?.let { rule ->
+        BluetoothRuleEditorDialog(
+            rule = rule,
+            existing = bluetoothRules,
+            onDismiss = { editingBluetoothRule = null },
+            onSave = {
+                store.upsertBluetoothRule(it, replacing = rule)
+                editingBluetoothRule = null
+            },
+            onTest = { store.preview(it.pattern, it.color, it.speedMs, it.brightness, it.durationMs) },
+            faceDownNoticeAccepted = faceDownNoticeAccepted,
+            faceDownSensorAvailable = faceDownSensorAvailable,
+            faceDownState = faceDownState,
+            onAcceptFaceDownNotice = store::acceptFaceDownNotice,
+        )
+    }
+}
 
 /**
  * One rule.
@@ -454,18 +494,76 @@ private fun RuleCard(
             active = rule.enabled,
             heightDp = 34,
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilledTonalButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
-                ButtonLabel(stringResource(R.string.common_edit))
-            }
-            FilledTonalButton(onClick = onTest, modifier = Modifier.weight(1f)) {
-                ButtonLabel(stringResource(R.string.common_test))
-            }
-            TextButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
-                ButtonLabel(stringResource(R.string.common_delete))
-            }
+        var showingActions by remember { mutableStateOf(false) }
+        FilledTonalButton(
+            onClick = { showingActions = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.MoreHoriz, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            ButtonLabel(stringResource(R.string.common_options))
+        }
+
+        if (showingActions) {
+            RuleActionsDialog(
+                title = if (perChat) {
+                    rule.conversationName ?: ruleLabel(rule)
+                } else {
+                    ruleLabel(rule)
+                },
+                onDismiss = { showingActions = false },
+                onEdit = onEdit,
+                onTest = onTest,
+                onDelete = onDelete,
+            )
         }
     }
+}
+
+@Composable
+fun AddRuleTypeDialog(
+    onDismiss: () -> Unit,
+    onPickAppRule: () -> Unit,
+    onPickContactRule: () -> Unit,
+    onPickBluetoothRule: () -> Unit,
+    onPickPrivacyRule: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(stringResource(R.string.rules_add_rule)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                RuleActionChoice(
+                    icon = Icons.Rounded.Apps,
+                    title = stringResource(R.string.rules_add),
+                    body = stringResource(R.string.rules_intro_apps),
+                    onClick = onPickAppRule,
+                )
+                RuleActionChoice(
+                    icon = Icons.Rounded.Person,
+                    title = stringResource(R.string.rules_add_contact),
+                    body = stringResource(R.string.rules_intro_contact),
+                    onClick = onPickContactRule,
+                )
+                RuleActionChoice(
+                    icon = Icons.Rounded.Bluetooth,
+                    title = stringResource(R.string.rules_add_bluetooth),
+                    body = stringResource(R.string.rules_intro_bluetooth),
+                    onClick = onPickBluetoothRule,
+                )
+                RuleActionChoice(
+                    icon = Icons.Rounded.Mic,
+                    title = stringResource(R.string.privacy_add),
+                    body = stringResource(R.string.privacy_intro),
+                    onClick = onPickPrivacyRule,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { ButtonLabel(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 @Composable

@@ -93,7 +93,9 @@ object NotificationPeek {
             NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
         }.getOrNull()
 
-        val chat = style?.let { readStyle(it, extras) } ?: readLegacyMessages(extras)
+        val chat = style?.let { readStyle(it, extras) }
+            ?: readLegacyMessages(extras)
+            ?: readFallbackChat(title, text, extras)
 
         return bare.copy(
             shortcutId = shortcutId,
@@ -105,6 +107,62 @@ object NotificationPeek {
             isOngoing = ongoing,
             isMessagingStyle = style != null,
             messageStampMs = chat?.stampMs ?: 0L,
+        )
+    }
+
+    /** Fallback parsing for apps like Discord or Slack that do not produce MessagingStyle. */
+    private val DISCORD_CHANNEL_TITLE_REGEX = Regex("^(.+?)\\s*\\((#[^,)]+(?:,\\s*[^)]+)?)\\)$")
+    private val GENERIC_PAREN_TITLE_REGEX = Regex("^(.+?)\\s*\\(([^)]+)\\)$")
+    private val TEXT_SENDER_PREFIX_REGEX = Regex("^([^:\\n]{1,40}):\\s+(.+)$")
+
+    private fun readFallbackChat(title: String?, text: String?, extras: Bundle?): Chat? {
+        if (title.isNullOrBlank()) return null
+
+        // Format: "Username (#channel, Server)" or "Username (#channel)"
+        DISCORD_CHANNEL_TITLE_REGEX.matchEntire(title)?.let { match ->
+            val sender = match.groupValues[1].clean()
+            val group = match.groupValues[2].clean()
+            if (sender != null) {
+                return Chat(
+                    sender = sender,
+                    conversationTitle = groupTitle(group, extras) ?: group,
+                    stampMs = 0L,
+                )
+            }
+        }
+
+        // Format: "Username: message" with title e.g. "#general" or "Server"
+        if (!text.isNullOrBlank()) {
+            TEXT_SENDER_PREFIX_REGEX.matchEntire(text)?.let { match ->
+                val sender = match.groupValues[1].clean()
+                if (sender != null) {
+                    return Chat(
+                        sender = sender,
+                        conversationTitle = groupTitle(title, extras) ?: title,
+                        stampMs = 0L,
+                    )
+                }
+            }
+        }
+
+        // Format: "Username (Server Name)" or "Username (Group)"
+        GENERIC_PAREN_TITLE_REGEX.matchEntire(title)?.let { match ->
+            val sender = match.groupValues[1].clean()
+            val group = match.groupValues[2].clean()
+            if (sender != null && sender.length <= 40) {
+                return Chat(
+                    sender = sender,
+                    conversationTitle = groupTitle(group, extras) ?: group,
+                    stampMs = 0L,
+                )
+            }
+        }
+
+        // 1-on-1 DM title (e.g. "Alice")
+        return Chat(
+            sender = title,
+            conversationTitle = groupTitle(null, extras),
+            stampMs = 0L,
         )
     }
 

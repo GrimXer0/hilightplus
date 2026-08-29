@@ -27,14 +27,20 @@
 <resources>
 
     <!-- The screen itself -->
-    <!-- "Per-app rules" -->
-    <string name="rules_section_title">アプリ別ルール</string>
+    <!-- "Per-app & contact rules" -->
+    <string name="rules_section_title">アプリ・連絡先別ルール</string>
     <!-- "Choose an app, then what HiLight does when it notifies you — or while it is open." -->
     <string name="rules_intro_apps">アプリを選び、そのアプリから通知が届いたとき、またはアプリ表示中に HiLight が何をするかを設定します。</string>
     <!-- "Messaging apps go one step further: a colour for a single contact or chat." -->
-    <string name="rules_intro_messaging">メッセージアプリではもう一歩進んで、特定の連絡先やチャットだけに色を設定できます。</string>
+    <string name="rules_intro_messaging">メッセージアプリを問わず、特定の連絡先だけに色を設定することもできます。</string>
     <!-- "Add app rule" -->
     <string name="rules_add">アプリ別ルールを追加</string>
+    <!-- "Add contact rule" -->
+    <string name="rules_add_contact">連絡先別ルールを追加</string>
+    <!-- "Set a colour for a specific contact or chat across any app (WhatsApp, Discord, SMS, etc.)." -->
+    <string name="rules_intro_contact">アプリを問わず（WhatsApp、Discord、SMS など）、特定の連絡先やチャットに色を設定します。</string>
+    <!-- "Add rule" -->
+    <string name="rules_add_rule">ルールを追加</string>
 
     <!-- One rule card. The summary line is "pattern · when it fires". The short trigger phrases are
          lower case in English and capitalised in the editor's selector; Japanese has no case, so the
@@ -152,28 +158,17 @@
          that chat messages — the repair for an id changed by a reinstall or a restored backup." -->
     <string name="rules_relearn_hint">保存済みのチャット ID を削除して名前で一致するようにし、そのチャットから次にメッセージが届いたときに新しい ID を取得します。再インストールやバックアップの復元で ID が変わった場合の修復手段です。</string>
 
-    <!-- Whole app or one chat, asked before the editor opens. %1$s is the app. -->
-    <!-- "What should this rule cover?" -->
-    <string name="chat_scope_title">このルールは何を対象にしますか</string>
-    <!-- "All notifications from %1$s" -->
-    <string name="chat_scope_whole_app">%1$s のすべての通知</string>
-    <!-- "Any chat, any sender." -->
-    <string name="chat_scope_whole_app_hint">すべてのチャット、すべての送信者が対象です。</string>
-    <!-- "One contact or chat" -->
-    <string name="chat_scope_one_chat">特定の連絡先またはチャット</string>
-    <!-- "A colour for them alone, chosen from the chats HiLight has seen." -->
-    <string name="chat_scope_one_chat_hint">その相手だけに色を設定します。HiLight が検出したチャットから選べます。</string>
-
-    <!-- The chat picker. %1$s is the app throughout. "Seen" is 検出した rather than 見た, and stays
-         distinct from the setup screen's 記憶した, which is what the list does with them afterwards. -->
-    <!-- "Choose a chat" -->
-    <string name="chat_picker_title">チャットを選択</string>
-    <!-- "Which chat in %1$s this rule watches." -->
-    <string name="chat_picker_intro">このルールが監視する %1$s のチャットを選びます。</string>
-    <!-- "Chats HiLight has seen, newest first." -->
-    <string name="chat_seen_list_header">HiLight が検出したチャットを新しい順に表示しています。</string>
+    <!-- The chat / contact picker. %1$s is the app throughout. -->
+    <!-- "Choose a contact" -->
+    <string name="chat_picker_title">連絡先を選択</string>
+    <!-- "Choose a contact or chat to assign a lighting rule to." -->
+    <string name="chat_picker_intro">点灯ルールを設定する連絡先またはチャットを選びます。</string>
+    <!-- "Contacts & chats HiLight has seen, newest first." -->
+    <string name="chat_seen_list_header">HiLight が検出した連絡先とチャットを新しい順に表示しています。</string>
     <!-- "No chats to list yet: HiLight has not seen a message from %1$s." -->
     <string name="chat_no_chats_yet">表示できるチャットはまだありません。HiLight は %1$s からのメッセージを検出していません。</string>
+    <!-- "No contacts or chats seen yet: HiLight has not seen any messages yet." -->
+    <string name="chat_no_chats_yet_any">表示できる連絡先はまだありません。HiLight はまだメッセージを検出していません。</string>
     <!-- "Group" — a pill beside a chat name, so there is no shorter form to take -->
     <string name="chat_badge_group">グループ</string>
     <!-- "Last message %1$s" -->
@@ -196,6 +191,8 @@
     <string name="chat_listening">待機中</string>
     <!-- "Waiting for the next message from %1$s…" -->
     <string name="chat_waiting">%1$s からの次のメッセージを待っています…</string>
+    <!-- "Waiting for the next message from any app…" -->
+    <string name="chat_waiting_any">すべてのアプリからの次のメッセージを待っています…</string>
     <!-- "Open the chat you want and send something, or wait for them to write." -->
     <string name="chat_waiting_hint">対象のチャットを開いて何か送信するか、相手からのメッセージを待ってください。</string>
     <!-- "Stop waiting" -->
@@ -206,9 +203,8 @@
     <string name="chat_captured_has_id">このチャットには固定のチャット ID が付いていたため、名前を変更してもルールは動作し続けます。</string>
     <!-- "No chat id came with it, so the rule will match on the name." -->
     <string name="chat_captured_no_id">チャット ID は付いていなかったため、ルールは名前で一致します。</string>
-    <!-- "Use this chat" — shares a row with the button below, and ButtonLabel does not wrap, so it is
-         the short form the question above it already makes specific -->
-    <string name="chat_use_this">これを使う</string>
+    <!-- "Use this contact" -->
+    <string name="chat_use_this">この連絡先を使う</string>
     <!-- "Wait for another" -->
     <string name="chat_wait_another">もう一度待つ</string>
 
@@ -228,9 +224,9 @@
     <!-- Told when a chat or a contact cannot be turned into a rule at all -->
     <!-- "That contact had no name to read. Try one of the other two ways." -->
     <string name="chat_contact_no_name">その連絡先から読み取れる名前がありませんでした。他の 2 つの方法を試してください。</string>
-    <!-- "That chat has no name HiLight can compare and no stable id either, so a rule for it could
-         never fire. A rule for the whole app still works." -->
-    <string name="chat_unusable">そのチャットには HiLight が比較できる名前も固定のチャット ID もないため、ルールを作っても発動しません。アプリ全体を対象にするルールなら動作します。</string>
+    <!-- "That contact has no name HiLight can compare and no stable id either, so a rule for it could
+         never fire." -->
+    <string name="chat_unusable">その連絡先には HiLight が比較できる名前も固定のチャット ID もないため、ルールを作っても発動しません。</string>
 
     <!--
         How long ago a chat last spoke, or a rule last matched.
@@ -294,5 +290,22 @@
     <string name="privacy_cooldown_short_warning">10 秒未満では LED アレイの休止が短すぎます。10〜20 秒を推奨します。</string>
     <string name="privacy_one_minute_cap">使用が終了するとすぐに停止します。連続した 1 回の使用で通知する時間は最大 1 分です。</string>
     <string name="privacy_replace_warning">保存すると、このアクティビティとアプリの既存のルールが置き換えられます。</string>
-
+ 
+    <!-- Bluetooth デバイス ルール -->
+    <string name="rules_add_bluetooth">Bluetooth デバイス ルールを追加</string>
+    <string name="rules_intro_bluetooth">特定の Bluetooth デバイスへの接続時または切断時に点灯します。</string>
+    <string name="bluetooth_section_title">Bluetooth デバイス ルール</string>
+    <string name="bluetooth_event_connect">接続時</string>
+    <string name="bluetooth_event_disconnect">切断時</string>
+    <string name="bluetooth_event_connect_short">接続時</string>
+    <string name="bluetooth_event_disconnect_short">切断時</string>
+    <string name="bluetooth_device_any">すべての Bluetooth デバイス</string>
+    <string name="bluetooth_device_any_caption">接続または切断されたすべての Bluetooth デバイスに一致します</string>
+    <string name="bluetooth_picker_title">Bluetooth デバイスを選択</string>
+    <string name="bluetooth_no_paired_devices">ペア設定された Bluetooth デバイスが見つかりません</string>
+    <string name="bluetooth_permission_needed">ペア設定されたデバイスを表示するには Bluetooth 権限が必要です</string>
+    <string name="bluetooth_grant_permission">権限を許可</string>
+    <string name="bluetooth_rule_device_label">デバイス</string>
+    <string name="bluetooth_rule_event_label">トリガー イベント</string>
+    <string name="bluetooth_replace_warning">この Bluetooth デバイスとイベントの既存のルールがすでに存在します。保存すると置き換えられます。</string>
 </resources>
