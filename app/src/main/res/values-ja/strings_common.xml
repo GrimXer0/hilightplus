@@ -130,6 +130,10 @@
     <string name="common_test">テスト</string>
     <!-- "Delete" -->
     <string name="common_delete">削除</string>
+    <!-- "Delete rule?" -->
+    <string name="common_delete_confirm_title">ルールを削除しますか？</string>
+    <!-- "Are you sure you want to delete this rule?" -->
+    <string name="common_delete_confirm_message">このルールを削除してもよろしいですか？</string>
     <!-- "Options" -->
     <string name="common_options">オプション</string>
     <!-- "Continue" -->

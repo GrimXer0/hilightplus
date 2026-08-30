@@ -112,6 +112,7 @@ private fun BluetoothRuleCard(
     onDelete: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    var confirmingDelete by remember { mutableStateOf(false) }
     PixelCard {
         Row(
             Modifier.fillMaxWidth(),
@@ -192,10 +193,17 @@ private fun BluetoothRuleCard(
             FilledTonalButton(onClick = onTest, modifier = Modifier.weight(1f)) {
                 ButtonLabel(stringResource(R.string.common_test))
             }
-            TextButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
+            TextButton(onClick = { confirmingDelete = true }, modifier = Modifier.weight(1f)) {
                 ButtonLabel(stringResource(R.string.common_delete))
             }
         }
+    }
+
+    if (confirmingDelete) {
+        ConfirmDeleteDialog(
+            onConfirm = onDelete,
+            onDismiss = { confirmingDelete = false },
+        )
     }
 }
 

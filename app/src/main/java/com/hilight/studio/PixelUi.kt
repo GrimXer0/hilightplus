@@ -652,3 +652,39 @@ fun RuleActionsDialog(
         },
     )
 }
+
+@Composable
+fun ConfirmDeleteDialog(
+    title: String = stringResource(R.string.common_delete_confirm_title),
+    message: String = stringResource(R.string.common_delete_confirm_message),
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
+        title = { Text(title) },
+        text = {
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    onConfirm()
+                },
+            ) {
+                ButtonLabel(stringResource(R.string.common_delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                ButtonLabel(stringResource(R.string.common_cancel))
+            }
+        },
+    )
+}
+
