@@ -31,18 +31,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -57,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -124,8 +129,15 @@ fun AppRulesScreen(store: Store) {
 
     var choosingRuleType by remember { mutableStateOf(false) }
 
+    val totalRules = rules.size + privacyRules.size + bluetoothRules.size
+
     PixelCard(tone = 2) {
-        SectionTitle(stringResource(R.string.rules_section_title))
+        SectionTitle(
+            text = stringResource(R.string.rules_section_title),
+            trailing = if (totalRules > 0) {
+                { ConversationBadge("$totalRules") }
+            } else null,
+        )
         Caption(stringResource(R.string.rules_intro_apps))
         Caption(stringResource(R.string.rules_intro_messaging))
         Button(onClick = { choosingRuleType = true }, modifier = Modifier.fillMaxWidth()) {
@@ -391,6 +403,7 @@ private fun RuleCard(
     onDelete: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    var confirmingDelete by remember { mutableStateOf(false) }
     val perChat = rule.isConversationRule
     // A per-chat rule is inset and a shade darker than the cards around it, so it reads as hanging
     // off the app above rather than as another app of its own.
@@ -404,7 +417,9 @@ private fun RuleCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.fillMaxWidth(0.72f),
+                Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -444,7 +459,12 @@ private fun RuleCard(
                             }
                         }
                     } else {
-                        Text(ruleLabel(rule), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            ruleLabel(rule),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     // One format string rather than three fragments joined with a separator: the
                     // order of "what it looks like" and "when it fires" is not the same in every
@@ -494,29 +514,24 @@ private fun RuleCard(
             active = rule.enabled,
             heightDp = 34,
         )
-        var showingActions by remember { mutableStateOf(false) }
-        FilledTonalButton(
-            onClick = { showingActions = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Rounded.MoreHoriz, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            ButtonLabel(stringResource(R.string.common_options))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_edit))
+            }
+            FilledTonalButton(onClick = onTest, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_test))
+            }
+            TextButton(onClick = { confirmingDelete = true }, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_delete))
+            }
         }
+    }
 
-        if (showingActions) {
-            RuleActionsDialog(
-                title = if (perChat) {
-                    rule.conversationName ?: ruleLabel(rule)
-                } else {
-                    ruleLabel(rule)
-                },
-                onDismiss = { showingActions = false },
-                onEdit = onEdit,
-                onTest = onTest,
-                onDelete = onDelete,
-            )
-        }
+    if (confirmingDelete) {
+        ConfirmDeleteDialog(
+            onConfirm = onDelete,
+            onDismiss = { confirmingDelete = false },
+        )
     }
 }
 
@@ -610,52 +625,137 @@ fun AppPickerDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) { ButtonLabel(stringResource(R.string.common_cancel)) }
         },
-        title = { Text(stringResource(R.string.rules_picker_title)) },
+        title = {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.rules_picker_title))
+                if (apps.isNotEmpty()) {
+                    val count = if (query.isBlank()) apps.size else apps.count {
+                        it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true)
+                    }
+                    ConversationBadge("$count")
+                }
+            }
+        },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    label = { Text(stringResource(R.string.rules_picker_search)) },
-                    shape = MaterialTheme.shapes.medium,
+                    placeholder = { Text(stringResource(R.string.rules_picker_search)) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Rounded.Clear, contentDescription = null)
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                val shown = apps.filter { it.label.contains(query, ignoreCase = true) }
-                LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                    // a rule that covers every app without one of its own
-                    if (excludePackage != AppRule.ANY_APP) {
-                        item(key = AppRule.ANY_APP) {
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
+
+                val shown = apps.filter {
+                    it.label.contains(query, ignoreCase = true) || it.pkg.contains(query, ignoreCase = true)
+                }
+                val showCatchAll = excludePackage != AppRule.ANY_APP &&
+                    (query.isBlank() || anyAppLabel.contains(query, ignoreCase = true) || "any".contains(query, ignoreCase = true))
+
+                if (apps.isEmpty()) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 160.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Caption(stringResource(R.string.chat_waiting_any))
+                    }
+                } else if (shown.isEmpty() && !showCatchAll) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 160.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(32.dp),
+                            )
+                            Caption(stringResource(R.string.rules_picker_search))
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 400.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        // a rule that covers every app without one of its own
+                        if (showCatchAll) {
+                            item(key = AppRule.ANY_APP) {
+                                PixelCard(
+                                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 2.dp),
+                                    tone = 1,
+                                    shape = MaterialTheme.shapes.medium,
+                                    onClick = {
                                         onPick(InstalledApp(AppRule.ANY_APP, anyAppLabel, null))
+                                    },
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .size(40.dp)
+                                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Apps,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                        Column(Modifier.weight(1f)) {
+                                            Text(anyAppLabel, style = MaterialTheme.typography.titleMedium)
+                                            Caption(stringResource(R.string.rules_any_app_caption))
+                                        }
                                     }
-                                    .padding(vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Apps, contentDescription = null)
-                                }
-                                Column {
-                                    Text(anyAppLabel, style = MaterialTheme.typography.bodyLarge)
-                                    Caption(stringResource(R.string.rules_any_app_caption))
                                 }
                             }
                         }
-                    }
-                    items(shown, key = { it.pkg }) { app ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onPick(app) }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            AppIcon(app)
-                            Text(app.label, style = MaterialTheme.typography.bodyLarge)
+                        items(shown, key = { it.pkg }) { app ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable { onPick(app) }
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                AppIcon(app)
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = app.label,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Caption(app.pkg)
+                                }
+                            }
                         }
                     }
                 }
@@ -671,12 +771,32 @@ private fun AppIcon(app: InstalledApp) {
         val info = app.info ?: return@produceState
         value = withContext(Dispatchers.IO) {
             runCatching {
-                ctx.packageManager.getApplicationIcon(info).toBitmap(80, 80).asImageBitmap()
+                ctx.packageManager.getApplicationIcon(info).toBitmap(96, 96).asImageBitmap()
             }.getOrNull()
         }
     }
-    Box(Modifier.size(32.dp)) {
-        bmp?.let { Image(it, contentDescription = null, modifier = Modifier.size(32.dp)) }
+    Box(
+        Modifier
+            .size(40.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) {
+            Image(
+                bitmap = bmp!!,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(MaterialTheme.shapes.small),
+            )
+        } else {
+            Icon(
+                Icons.Rounded.Android,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

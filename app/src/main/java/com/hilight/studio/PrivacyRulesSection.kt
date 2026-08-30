@@ -1,5 +1,12 @@
 package com.hilight.studio
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,13 +39,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -51,79 +63,128 @@ fun PrivacyRulesSection(
 ) {
     if (rules.isNotEmpty()) {
         PixelCard(tone = 2) {
-            SectionTitle(stringResource(R.string.privacy_section_title))
+            SectionTitle(
+                text = stringResource(R.string.privacy_section_title),
+                trailing = { ConversationBadge("${rules.size}") },
+            )
             Caption(stringResource(R.string.privacy_intro))
             Caption(stringResource(R.string.privacy_default_summary))
         }
     }
 
-    rules.forEach { rule ->
-        PixelCard {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+    rules.forEachIndexed { index, rule ->
+        key(rule.id) {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(tween(220, delayMillis = index * 40)) +
+                    slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy)) { it / 6 } +
+                    scaleIn(tween(240), initialScale = 0.97f),
             ) {
-                Row(
-                    Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                PrivacyRuleCard(
+                    rule = rule,
+                    onToggle = { onToggle(rule) },
+                    onEdit = { onEdit(rule) },
+                    onTest = { onTest(rule) },
+                    onDelete = { onDelete(rule) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrivacyRuleCard(
+    rule: PrivacyRule,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onTest: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    PixelCard {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (rule.pattern == Pattern.GRADIENT) {
+                    Box(
+                        Modifier
+                            .size(14.dp)
+                            .background(
+                                brush = Brush.linearGradient(
+                                    listOf(Color(rule.color), Color(rule.secondColor))
+                                ),
+                                shape = CircleShape,
+                            )
+                    )
+                } else {
                     Box(Modifier.size(14.dp).background(Color(rule.color), CircleShape))
-                    Column {
+                }
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Text(
                             if (rule.activity == PrivacyActivity.MICROPHONE)
                                 stringResource(R.string.privacy_microphone_active)
                             else stringResource(R.string.privacy_camera_active),
                             style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        Caption(
+                        ConversationBadge(
                             if (rule.isCatchAll) stringResource(R.string.rules_any_app)
                             else rule.appLabel.ifBlank { rule.pkg }
                         )
-                        Caption(
-                            stringResource(
-                                R.string.privacy_card_summary,
-                                formatDuration(rule.lightMs),
-                                formatDuration(rule.cooldownMs),
-                            )
-                        )
                     }
+                    Caption(
+                        stringResource(
+                            R.string.privacy_card_summary,
+                            formatDuration(rule.lightMs),
+                            formatDuration(rule.cooldownMs),
+                        )
+                    )
                 }
-                Switch(checked = rule.enabled, onCheckedChange = { onToggle(rule) })
             }
-            LedStrip(
-                rule.pattern,
-                Ambient(
-                    pattern = rule.pattern,
-                    color = rule.color,
-                    secondColor = rule.secondColor,
-                    speedMs = rule.speedMs,
-                    brightness = rule.brightness,
-                ),
-                active = rule.enabled,
-                heightDp = 34,
+            Switch(
+                checked = rule.enabled,
+                onCheckedChange = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onToggle()
+                },
             )
-            var showingActions by remember { mutableStateOf(false) }
-            FilledTonalButton(
-                onClick = { showingActions = true },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                ButtonLabel(stringResource(R.string.common_options))
+        }
+        LedStrip(
+            rule.pattern,
+            Ambient(
+                pattern = rule.pattern,
+                color = rule.color,
+                secondColor = rule.secondColor,
+                speedMs = rule.speedMs,
+                brightness = rule.brightness,
+            ),
+            active = rule.enabled,
+            heightDp = 34,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_edit))
             }
-
-            if (showingActions) {
-                RuleActionsDialog(
-                    title = if (rule.activity == PrivacyActivity.MICROPHONE)
-                        stringResource(R.string.privacy_microphone_active)
-                    else stringResource(R.string.privacy_camera_active),
-                    onDismiss = { showingActions = false },
-                    onEdit = { onEdit(rule) },
-                    onTest = { onTest(rule) },
-                    onDelete = { onDelete(rule) },
-                )
+            FilledTonalButton(onClick = onTest, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_test))
+            }
+            TextButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_delete))
             }
         }
     }
@@ -137,14 +198,14 @@ fun PrivacyActivityPickerDialog(onDismiss: () -> Unit, onPick: (PrivacyActivity)
         title = { Text(stringResource(R.string.privacy_choose_activity)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                PrivacyActivityChoice(
-                    icon = { Icon(Icons.Rounded.Mic, contentDescription = null) },
+                RuleActionChoice(
+                    icon = Icons.Rounded.Mic,
                     title = stringResource(R.string.privacy_microphone_active),
                     body = stringResource(R.string.privacy_microphone_hint),
                     onClick = { onPick(PrivacyActivity.MICROPHONE) },
                 )
-                PrivacyActivityChoice(
-                    icon = { Icon(Icons.Rounded.PhotoCamera, contentDescription = null) },
+                RuleActionChoice(
+                    icon = Icons.Rounded.PhotoCamera,
                     title = stringResource(R.string.privacy_camera_active),
                     body = stringResource(R.string.privacy_camera_hint),
                     onClick = { onPick(PrivacyActivity.CAMERA) },
@@ -155,24 +216,6 @@ fun PrivacyActivityPickerDialog(onDismiss: () -> Unit, onPick: (PrivacyActivity)
             TextButton(onClick = onDismiss) { ButtonLabel(stringResource(R.string.common_cancel)) }
         },
     )
-}
-
-@Composable
-private fun PrivacyActivityChoice(
-    icon: @Composable () -> Unit,
-    title: String,
-    body: String,
-    onClick: () -> Unit,
-) {
-    PixelCard(modifier = Modifier.padding(horizontal = 0.dp), tone = 1, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            icon()
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Caption(body)
-            }
-        }
-    }
 }
 
 @Composable

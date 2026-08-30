@@ -5,6 +5,13 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -65,20 +73,32 @@ fun BluetoothRulesSection(
 ) {
     if (rules.isNotEmpty()) {
         PixelCard(tone = 2) {
-            SectionTitle(stringResource(R.string.bluetooth_section_title))
+            SectionTitle(
+                text = stringResource(R.string.bluetooth_section_title),
+                trailing = { ConversationBadge("${rules.size}") },
+            )
             Caption(stringResource(R.string.rules_intro_bluetooth))
         }
     }
 
-    rules.forEach { rule ->
-        BluetoothRuleCard(
-            rule = rule,
-            lastMatchedMs = lastMatch[rule.id],
-            onToggle = { onToggle(rule) },
-            onEdit = { onEdit(rule) },
-            onTest = { onTest(rule) },
-            onDelete = { onDelete(rule) },
-        )
+    rules.forEachIndexed { index, rule ->
+        key(rule.id) {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(tween(220, delayMillis = index * 40)) +
+                    slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy)) { it / 6 } +
+                    scaleIn(tween(240), initialScale = 0.97f),
+            ) {
+                BluetoothRuleCard(
+                    rule = rule,
+                    lastMatchedMs = lastMatch[rule.id],
+                    onToggle = { onToggle(rule) },
+                    onEdit = { onEdit(rule) },
+                    onTest = { onTest(rule) },
+                    onDelete = { onDelete(rule) },
+                )
+            }
+        }
     }
 }
 
@@ -99,7 +119,9 @@ private fun BluetoothRuleCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
-                Modifier.fillMaxWidth(0.72f),
+                Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -163,26 +185,16 @@ private fun BluetoothRuleCard(
             active = rule.enabled,
             heightDp = 34,
         )
-        var showingActions by remember { mutableStateOf(false) }
-        FilledTonalButton(
-            onClick = { showingActions = true },
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Rounded.MoreHoriz, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            ButtonLabel(stringResource(R.string.common_options))
-        }
-
-        if (showingActions) {
-            val title = if (rule.isAnyDevice) stringResource(R.string.bluetooth_device_any)
-            else rule.deviceName.ifBlank { rule.deviceAddress }
-            RuleActionsDialog(
-                title = title,
-                onDismiss = { showingActions = false },
-                onEdit = onEdit,
-                onTest = onTest,
-                onDelete = onDelete,
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilledTonalButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_edit))
+            }
+            FilledTonalButton(onClick = onTest, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_test))
+            }
+            TextButton(onClick = onDelete, modifier = Modifier.weight(1f)) {
+                ButtonLabel(stringResource(R.string.common_delete))
+            }
         }
     }
 }
