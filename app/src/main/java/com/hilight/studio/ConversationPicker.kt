@@ -35,12 +35,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonSearch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -156,6 +159,8 @@ fun ConversationBadge(text: String) {
  * [onPicked] hands back a [ConversationRef] rather than a name so that the caller can keep the stable
  * chat id where there is one; a rule built with that id survives the contact being renamed.
  */
+private const val MAX_VISIBLE_CONVERSATIONS = 5
+
 @Composable
 fun ConversationPickerDialog(
     store: Store,
@@ -172,7 +177,8 @@ fun ConversationPickerDialog(
 
     // conversationsFor() is the accessor that knows the ordering, but the flow is what makes this
     // list live: a chat learned while the dialog is open should appear without reopening it.
-    val chats = remember(allConversations, pkg) { store.conversationsFor(pkg) }
+    // Only the last 5 conversations are shown so the dialog stays concise.
+    val chats = remember(allConversations, pkg) { store.conversationsFor(pkg).take(MAX_VISIBLE_CONVERSATIONS) }
 
     // When pkg is ANY_APP, any learned chat belongs here.
     val captured = learned?.takeIf { pkg == AppRule.ANY_APP || it.pkg == pkg }
@@ -363,16 +369,15 @@ fun ConversationPickerDialog(
                     }
                 }
 
-                // With nothing learned yet the list would be an empty space where the main path
-                // should be, so the two paths that work from cold lead instead.
+                item {
+                    PickerActions(
+                        waiting = waiting,
+                        onLearn = armLearning,
+                        onContacts = { pickContact.launch(null) },
+                    )
+                }
+
                 if (chats.isEmpty()) {
-                    item {
-                        PickerActions(
-                            waiting = waiting,
-                            onLearn = armLearning,
-                            onContacts = { pickContact.launch(null) },
-                        )
-                    }
                     item {
                         Caption(
                             if (pkg == AppRule.ANY_APP) stringResource(R.string.chat_no_chats_yet_any)
@@ -380,18 +385,16 @@ fun ConversationPickerDialog(
                         )
                     }
                 } else {
-                    item { Caption(stringResource(R.string.chat_seen_list_header)) }
-                    // No item keys: two chats can share a name with no id between them, and a
-                    // duplicate key is a crash rather than a cosmetic problem.
+                    item {
+                        Text(
+                            text = stringResource(R.string.chat_seen_list_header),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                        )
+                    }
                     items(chats) { chat ->
                         ConversationRow(chat) { accept(chat) }
-                    }
-                    item {
-                        PickerActions(
-                            waiting = waiting,
-                            onLearn = armLearning,
-                            onContacts = { pickContact.launch(null) },
-                        )
                     }
                 }
 
@@ -411,20 +414,79 @@ fun ConversationPickerDialog(
     )
 }
 
+@Composable
+private fun PickerOptionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                        if (enabled) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = if (enabled) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
+                )
+            }
+        }
+    }
+}
+
 /** The two paths that do not need the learned list: wait for a message, or pick a contact. */
 @Composable
 private fun PickerActions(waiting: Boolean, onLearn: () -> Unit, onContacts: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onLearn, enabled = !waiting, modifier = Modifier.fillMaxWidth()) {
-            ButtonLabel(stringResource(R.string.chat_learn_next))
-        }
-        Caption(stringResource(R.string.chat_learn_next_hint))
-        FilledTonalButton(onClick = onContacts, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.Contacts, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            ButtonLabel(stringResource(R.string.chat_pick_contact))
-        }
-        Caption(stringResource(R.string.chat_pick_contact_hint))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PickerOptionCard(
+            icon = Icons.Rounded.Hearing,
+            title = stringResource(R.string.chat_learn_next),
+            subtitle = stringResource(R.string.chat_learn_next_hint),
+            enabled = !waiting,
+            onClick = onLearn,
+        )
+        PickerOptionCard(
+            icon = Icons.Rounded.PersonSearch,
+            title = stringResource(R.string.chat_pick_contact),
+            subtitle = stringResource(R.string.chat_pick_contact_hint),
+            onClick = onContacts,
+        )
     }
 }
 
@@ -498,35 +560,48 @@ private fun CapturedBlock(ref: ConversationRef?, onUse: () -> Unit, onAgain: () 
 /** One row in the learned list: who it was, whether it is a group, and how long ago it spoke. */
 @Composable
 private fun ConversationRow(ref: ConversationRef, onPick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onPick)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    Surface(
+        onClick = onPick,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            Icon(
-                if (ref.isGroup) Icons.Rounded.Groups else Icons.Rounded.Person,
-                contentDescription = null,
-            )
-        }
-        Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    ref.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                Icon(
+                    if (ref.isGroup) Icons.Rounded.Groups else Icons.Rounded.Person,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp),
                 )
-                if (ref.isGroup) ConversationBadge(stringResource(R.string.chat_badge_group))
             }
-            Caption(stringResource(R.string.chat_last_message, relativeAgo(ref.lastSeenMs)))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        ref.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (ref.isGroup) ConversationBadge(stringResource(R.string.chat_badge_group))
+                }
+                Caption(stringResource(R.string.chat_last_message, relativeAgo(ref.lastSeenMs)))
+            }
         }
     }
 }
