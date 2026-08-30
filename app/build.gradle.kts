@@ -30,7 +30,7 @@ android {
         minSdk = 37
         targetSdk = 37
         versionCode = 11
-        versionName = "1.0.10"
+        versionName = "1.0.0"
     }
 
     signingConfigs {
@@ -46,6 +46,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             optimization {
                 enable = true

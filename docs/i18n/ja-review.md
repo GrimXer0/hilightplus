@@ -25,7 +25,7 @@ Leave Latin as-is: HiLight, Shizuku, ADB, LED, JSON, MessagingStyle, shortcutId,
 |---|---|---|
 | `tab_live` | Live | ライブ |
 | `tab_style` | Style | スタイル |
-| `tab_apps` | Apps | アプリ |
+| `tab_rules` | Rules | ルール |
 | `tab_setup` | Setup | 設定 |
 | `pattern_off` | Off | オフ |
 | `pattern_solid` | Solid | 点灯 |

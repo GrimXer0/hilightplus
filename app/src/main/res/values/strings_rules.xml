@@ -17,6 +17,8 @@
 
     <!-- The screen itself -->
     <string name="rules_section_title">Per-app &amp; contact rules</string>
+    <string name="rules_app_section_title">Per-app rules</string>
+    <string name="rules_contact_section_title">Contact rules</string>
     <string name="rules_intro_apps">Choose an app, then what HiLight does when it notifies you — or while it is open.</string>
     <string name="rules_intro_messaging">You can also set a colour for a single contact across any messaging app.</string>
     <string name="rules_add">Add app rule</string>
@@ -59,7 +61,7 @@
     <string name="rules_copy_settings">Copy settings to another app</string>
     <string name="rules_random_colour_each_time">Random colour each time</string>
     <string name="rules_chat_is_group">This chat is a group, so anything posted in it fires the rule.</string>
-    <string name="rules_include_groups">Also when they post in a group</string>
+    <string name="rules_include_groups">Also In group</string>
     <string name="rules_include_groups_hint">Left off, only their own chat lights this colour, so the group chatter they are part of stays dark.</string>
     <string name="rules_keyword_label">Only if it mentions (optional)</string>
     <string name="rules_only_screen_off">Only when the screen is off</string>

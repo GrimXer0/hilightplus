@@ -16,8 +16,8 @@
     <string name="tab_live">ライブ</string>
     <!-- "Style" -->
     <string name="tab_style">スタイル</string>
-    <!-- "Apps" -->
-    <string name="tab_apps">アプリ</string>
+    <!-- "Rules" -->
+    <string name="tab_rules">ルール</string>
     <!-- "Setup" -->
     <string name="tab_setup">設定</string>
 

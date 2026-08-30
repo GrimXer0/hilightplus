@@ -129,36 +129,35 @@ fun AppRulesScreen(store: Store) {
 
     var choosingRuleType by remember { mutableStateOf(false) }
 
-    val totalRules = rules.size + privacyRules.size + bluetoothRules.size
-
-    PixelCard(tone = 2) {
-        SectionTitle(
-            text = stringResource(R.string.rules_section_title),
-            trailing = if (totalRules > 0) {
-                { ConversationBadge("$totalRules") }
-            } else null,
-        )
-        Caption(stringResource(R.string.rules_intro_apps))
-        Caption(stringResource(R.string.rules_intro_messaging))
-        Button(onClick = { choosingRuleType = true }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Rounded.Add, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            ButtonLabel(stringResource(R.string.rules_add_rule))
-        }
+    val appRules = remember(rules) {
+        rules.filter { !it.isConversationRule }
+    }
+    val contactRules = remember(rules) {
+        rules.filter { it.isConversationRule }
     }
 
-    // An app's own rule and the per-chat rules under it have to sit together, or a colour for one
-    // contact reads as an unrelated app halfway down the list. Grouping by package keeps the apps in
-    // the order they were added — groupBy preserves that — and the plain rule leads its own group.
-    val ordered = remember(rules) {
-        rules.groupBy { it.pkg }.values.flatMap { group ->
-            group.sortedWith(
-                compareBy<AppRule>({ it.isConversationRule }, { it.conversationName ?: "" })
+    Button(
+        onClick = { choosingRuleType = true },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Icon(Icons.Rounded.Add, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        ButtonLabel(stringResource(R.string.rules_add_rule))
+    }
+
+    if (appRules.isNotEmpty()) {
+        PixelCard(tone = 2) {
+            SectionTitle(
+                text = stringResource(R.string.rules_app_section_title),
+                trailing = { ConversationBadge("${appRules.size}") },
             )
+            Caption(stringResource(R.string.rules_intro_apps))
         }
     }
 
-    ordered.forEachIndexed { index, rule ->
+    appRules.forEachIndexed { index, rule ->
         key(rule.id) {
             // cards ease in rather than appearing, staggered down the list
             AnimatedVisibility(
@@ -175,6 +174,41 @@ fun AppRulesScreen(store: Store) {
                     onEdit = { editing = RuleEditorState(rule, isNew = false) },
                     onTest = {
                         // test what the rule will actually do, including how long it stays lit
+                        store.preview(
+                            rule.pattern, rule.color, rule.speedMs, rule.brightness, rule.durationMs,
+                        )
+                    },
+                    onDelete = { store.removeRule(rule) },
+                )
+            }
+        }
+    }
+
+    if (contactRules.isNotEmpty()) {
+        PixelCard(tone = 2) {
+            SectionTitle(
+                text = stringResource(R.string.rules_contact_section_title),
+                trailing = { ConversationBadge("${contactRules.size}") },
+            )
+            Caption(stringResource(R.string.rules_intro_contact))
+        }
+    }
+
+    contactRules.forEachIndexed { index, rule ->
+        key(rule.id) {
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn(tween(220, delayMillis = index * 40)) +
+                    slideInVertically(spring(dampingRatio = Spring.DampingRatioLowBouncy)) { it / 6 } +
+                    scaleIn(tween(240), initialScale = 0.97f),
+            ) {
+                RuleCard(
+                    rule = rule,
+                    chat = knownConversation(rule, conversations),
+                    lastMatchedMs = lastMatch[rule.id],
+                    onToggle = { store.upsertRule(rule.copy(enabled = it)) },
+                    onEdit = { editing = RuleEditorState(rule, isNew = false) },
+                    onTest = {
                         store.preview(
                             rule.pattern, rule.color, rule.speedMs, rule.brightness, rule.durationMs,
                         )
@@ -405,12 +439,7 @@ private fun RuleCard(
     val haptics = LocalHapticFeedback.current
     var confirmingDelete by remember { mutableStateOf(false) }
     val perChat = rule.isConversationRule
-    // A per-chat rule is inset and a shade darker than the cards around it, so it reads as hanging
-    // off the app above rather than as another app of its own.
-    PixelCard(
-        modifier = if (perChat) Modifier.padding(start = 14.dp) else Modifier,
-        tone = if (perChat) 0 else 1,
-    ) {
+    PixelCard {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

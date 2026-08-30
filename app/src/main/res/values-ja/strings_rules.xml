@@ -29,6 +29,10 @@
     <!-- The screen itself -->
     <!-- "Per-app & contact rules" -->
     <string name="rules_section_title">アプリ・連絡先別ルール</string>
+    <!-- "Per-app rules" -->
+    <string name="rules_app_section_title">アプリ別ルール</string>
+    <!-- "Contact rules" -->
+    <string name="rules_contact_section_title">連絡先別ルール</string>
     <!-- "Choose an app, then what HiLight does when it notifies you — or while it is open." -->
     <string name="rules_intro_apps">アプリを選び、そのアプリから通知が届いたとき、またはアプリ表示中に HiLight が何をするかを設定します。</string>
     <!-- "Messaging apps go one step further: a colour for a single contact or chat." -->
