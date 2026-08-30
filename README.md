@@ -1,8 +1,6 @@
-<img src="docs/media/hilight-studio-logo.png" alt="HiLight Studio logo" width="112" align="right">
+# HiLight+
 
-# HiLight Studio
-
-Control the eight-LED HiLight array on Pixel 11 Pro devices.
+Control the eight-LED HiLight array on Pixel 11 series devices.
 
 [![Android checks](https://github.com/DhananjayBhosale/hilight-studio/actions/workflows/android.yml/badge.svg)](https://github.com/DhananjayBhosale/hilight-studio/actions/workflows/android.yml)
 [![Latest release](https://img.shields.io/github/v/release/DhananjayBhosale/hilight-studio?include_prereleases&label=release)](https://github.com/DhananjayBhosale/hilight-studio/releases)
@@ -31,6 +29,13 @@ Control the eight-LED HiLight array on Pixel 11 Pro devices.
 - Automatic root access when available, with Shizuku and ADB as fallbacks
 - Privacy-safe renderer diagnostics and a manual black-only LED cleanup retry
 - Manual update checks against the project's GitHub releases
+
+## Fork Changes
+
+- **Bluetooth Device Rules**: Trigger custom LED patterns and animations on connect/disconnect for specific or any Bluetooth devices.
+- **Global Contact Rules**: Lighting alerts for specific contacts globally across all messaging apps (with notification learning support for apps like Discord).
+- **Floating Pill Navigation**: Modern floating bottom navigation bar with animated tab labels that display for the active tab only.
+- **Simplified Setup**: Streamlined setup menu and deprecated legacy ADB helper.
 
 ## Screenshots
 
