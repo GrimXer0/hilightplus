@@ -64,8 +64,8 @@
     <string name="rules_include_groups">Also In group</string>
     <string name="rules_include_groups_hint">Left off, only their own chat lights this colour, so the group chatter they are part of stays dark.</string>
     <string name="rules_keyword_label">Only if it mentions (optional)</string>
-    <string name="rules_only_screen_off">Only when the screen is off</string>
-    <string name="rules_only_face_down">Only when the phone is face down</string>
+    <string name="rules_only_screen_off">Only when screen off</string>
+    <string name="rules_only_face_down">Only when face down</string>
     <string name="rules_time_per_cycle">Time per cycle</string>
     <string name="rules_brightness">Brightness</string>
     <string name="rules_test_on_leds">Test on the LEDs</string>
