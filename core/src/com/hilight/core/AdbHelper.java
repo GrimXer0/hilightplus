@@ -35,7 +35,6 @@ import org.json.JSONObject;
  * File ownership matters: on external storage a file keeps its creator's UID, and a file created
  * here would be unreadable by the app. The app creates both files; we only overwrite in place.
  */
-@Deprecated
 public final class AdbHelper {
 
     private static final long POLL_MS = 100;
@@ -43,7 +42,7 @@ public final class AdbHelper {
     private static final int ROOT_UID = 0;
     private static final int SHELL_UID = 2000;
     private static final String DEFAULT_DIR =
-            "/storage/emulated/0/Android/data/com.hilight.studio/files/hilight";
+            "/storage/emulated/0/Android/data/com.grimxero.hilightplus/files/hilight";
     static final String SINGLETON_LOCK_PATH = "/data/local/tmp/hilight-renderer.lock";
 
     private final File stateFile;
@@ -58,10 +57,29 @@ public final class AdbHelper {
     private boolean engineStopped;
     private boolean rendererTargetEstablished;
 
-    @Deprecated
     public static void main(String[] args) {
-        System.err.println("AdbHelper is deprecated and disabled.");
-        System.exit(1);
+        try {
+            LaunchConfig config = parseLaunchConfig(args);
+            int actualUid = android.os.Process.myUid();
+            if (!ownerMatchesUid(config.owner, actualUid)) {
+                throw new IllegalArgumentException(
+                        "--owner " + config.owner + " does not match process uid " + actualUid);
+            }
+            // This fixed path deliberately does not depend on owner or bridge directory: ADB and
+            // root transports must contend for the same kernel-held claim before either Engine is
+            // constructed, let alone started.
+            try (SingletonClaim ignored = SingletonClaim.acquire(
+                    new File(SINGLETON_LOCK_PATH))) {
+                new AdbHelper(
+                        new File(config.dir),
+                        config.owner,
+                        config.instanceId,
+                        config.exclusive).run();
+            }
+        } catch (Throwable t) {
+            t.printStackTrace();
+            System.exit(1);
+        }
     }
 
     /** Strict parsing is part of the safety boundary; an anonymous helper may never own LEDs. */

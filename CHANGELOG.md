@@ -1,10 +1,16 @@
 # Changelog
 
-All notable changes to HiLight Studio are documented here.
+All notable changes to HiLight+ are documented here.
 
 ## [Unreleased]
 
-## [1.0.10-experimental] - 2026-08-29
+## [1.0.1] - 2026-08-31
+
+- **Rules Tab Reorganization**: Renamed the **Apps** tab to **Rules** and organized rules into separate, dedicated sections for App rules and Contact rules.
+- **Active Rule Counter & App Search**: Added an active rule counter badge and refined the app search interface.
+- **Delete Confirmation Dialogs**: Added confirmation popups before deleting rules to prevent accidental deletions.
+- **Redesigned Conversation Picker**: Overhauled the conversation/contact picker with clearer card-based options and improved list styling.
+- **UI & String Polish**: Shortened action labels for better button fitting and updated Japanese localizations.
 
 - Bumped the privileged renderer implementation revision to 5 so Shizuku, ADB, and root restart an
   older revision instead of silently reusing the released v1.0.9 renderer.
