@@ -166,7 +166,7 @@ data class AppRule(
     val speedMs: Int = 800,
     val brightness: Float = 1f,
     val onlyWhenScreenOff: Boolean = false,
-    val onlyWhenFaceDown: Boolean = false,
+    val onlyWhenFaceDown: Boolean = true,
     /** only fire when the title or text contains this, case-insensitive; empty means anything */
     val keyword: String = "",
     /**
@@ -243,7 +243,7 @@ data class AppRule(
             speedMs = o.optInt("speedMs", 800),
             brightness = o.optDouble("brightness", 1.0).toFloat(),
             onlyWhenScreenOff = o.optBoolean("onlyWhenScreenOff", false),
-            onlyWhenFaceDown = o.optBoolean("onlyWhenFaceDown", false),
+            onlyWhenFaceDown = o.optBoolean("onlyWhenFaceDown", true),
             keyword = o.optString("keyword", ""),
             conversationKey = o.optString("conversationKey", "").takeIf { it.isNotEmpty() },
             conversationName = o.optString("conversationName", "").takeIf { it.isNotEmpty() },
@@ -370,7 +370,7 @@ data class BluetoothRule(
     val speedMs: Int = 800,
     val brightness: Float = 1f,
     val onlyWhenScreenOff: Boolean = false,
-    val onlyWhenFaceDown: Boolean = false,
+    val onlyWhenFaceDown: Boolean = true,
 ) {
     val isAnyDevice: Boolean get() = deviceAddress == ANY_DEVICE
     val id: String get() = "$deviceAddress|${event.name}"
@@ -420,7 +420,7 @@ data class BluetoothRule(
             speedMs = o.optInt("speedMs", 800).coerceIn(100, 10_000),
             brightness = o.optDouble("brightness", 1.0).toFloat().coerceIn(0.05f, 1f),
             onlyWhenScreenOff = o.optBoolean("onlyWhenScreenOff", false),
-            onlyWhenFaceDown = o.optBoolean("onlyWhenFaceDown", false),
+            onlyWhenFaceDown = o.optBoolean("onlyWhenFaceDown", true),
         )
     }
 }

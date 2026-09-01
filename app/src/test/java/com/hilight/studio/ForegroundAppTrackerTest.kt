@@ -56,8 +56,9 @@ class ForegroundAppTrackerTest {
             pkg = "com.discord",
             label = "Discord",
             trigger = Trigger.FOREGROUND,
+            onlyWhenFaceDown = false,
         )
-        val notification = foreground.copy(trigger = Trigger.NOTIFICATION)
+        val notification = foreground.copy(trigger = Trigger.NOTIFICATION, onlyWhenFaceDown = false)
         val faceDownNotification = notification.copy(onlyWhenFaceDown = true)
 
         assertEquals(

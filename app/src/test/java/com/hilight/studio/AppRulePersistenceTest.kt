@@ -20,11 +20,11 @@ class AppRulePersistenceTest {
     }
 
     @Test
-    fun `older stored rules default face-down gate to off`() {
+    fun `stored rules without face down gate default to on`() {
         val legacy = JSONObject()
             .put("pkg", "com.example")
             .put("label", "Example")
 
-        assertFalse(AppRule.fromJson(legacy).onlyWhenFaceDown)
+        assertTrue(AppRule.fromJson(legacy).onlyWhenFaceDown)
     }
 }
