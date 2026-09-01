@@ -20,7 +20,6 @@ import java.util.Set;
  */
 public final class PrivacyScheduler {
 
-    public static final long EPISODE_MAX_MS = 60_000;
     public static final String ANY_APP = "*";
 
     public enum Activity { MICROPHONE, CAMERA }
@@ -83,10 +82,6 @@ public final class PrivacyScheduler {
         private static Decision inactive() {
             return new Decision(Phase.INACTIVE, null, null, 0, 0);
         }
-
-        private static Decision exhausted(Activity activity) {
-            return new Decision(Phase.EXHAUSTED, null, activity, EPISODE_MAX_MS, 0);
-        }
     }
 
     private static final class Episode {
@@ -139,15 +134,12 @@ public final class PrivacyScheduler {
         if (camera.eligible != null) return decide(camera, now);
         Selection microphone = select(Activity.MICROPHONE, now);
         if (microphone.eligible != null) return decide(microphone, now);
-        if (camera.hadExhaustedMatch) return Decision.exhausted(Activity.CAMERA);
-        if (microphone.hadExhaustedMatch) return Decision.exhausted(Activity.MICROPHONE);
         return Decision.inactive();
     }
 
     private static final class Selection {
         Rule eligible;
         Episode episode;
-        boolean hadExhaustedMatch;
     }
 
     private Selection select(Activity activity, long now) {
@@ -163,23 +155,16 @@ public final class PrivacyScheduler {
         for (Map.Entry<String, Episode> entry : exact) {
             Rule rule = ruleFor(activity, entry.getKey());
             if (rule == null) continue;
-            if (elapsed(entry.getValue(), now) < EPISODE_MAX_MS) {
-                out.eligible = rule;
-                out.episode = entry.getValue();
-                return out;
-            }
-            out.hadExhaustedMatch = true;
+            out.eligible = rule;
+            out.episode = entry.getValue();
+            return out;
         }
 
         Rule any = ruleFor(activity, ANY_APP);
         Episode anyEpisode = anyEpisodes.get(activity);
         if (any != null && anyEpisode != null) {
-            if (elapsed(anyEpisode, now) < EPISODE_MAX_MS) {
-                out.eligible = any;
-                out.episode = anyEpisode;
-            } else {
-                out.hadExhaustedMatch = true;
-            }
+            out.eligible = any;
+            out.episode = anyEpisode;
         }
         return out;
     }

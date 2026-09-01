@@ -168,7 +168,7 @@
     <!-- Privacy activity rules -->
     <string name="privacy_section_title">Privacy activity</string>
     <string name="privacy_intro">Use HiLight while Android reports that the microphone or camera is active.</string>
-    <string name="privacy_default_summary">Default: light for 10 seconds, rest for 10 seconds, and stop after 1 minute or sooner when use ends. You can change the animation, colour and timing.</string>
+    <string name="privacy_default_summary">Default: light for 10 seconds, rest for 10 seconds, and loop while use continues. You can change the animation, colour and timing.</string>
     <string name="privacy_add">Add privacy activity</string>
     <string name="privacy_add_for_app">Add privacy activity for this app</string>
     <string name="privacy_choose_activity">Choose an activity</string>
@@ -183,13 +183,13 @@
     <string name="privacy_light_time">Light time</string>
     <string name="privacy_allow_long_light">Allow more than 30 seconds</string>
     <string name="privacy_long_warn_first_title">Light longer than 30 seconds?</string>
-    <string name="privacy_long_warn_first_body">The array will stay active for most of the one-minute privacy window. A shorter light period with a proper rest is safer.</string>
+    <string name="privacy_long_warn_first_body">The array will stay active for most of each cycle. A shorter light period with a proper rest is safer.</string>
     <string name="privacy_long_warn_second_title">Use the extended light time?</string>
-    <string name="privacy_long_warn_second_body">Long continuous use has not been tested on this hardware. The one-minute episode limit still applies.</string>
+    <string name="privacy_long_warn_second_body">Long continuous use has not been tested on this hardware. Built-in duty cycle safety guards still apply.</string>
     <string name="privacy_cooldown">Rest time</string>
     <string name="privacy_cooldown_recommendation">A 10 to 20 second rest is recommended.</string>
     <string name="privacy_cooldown_short_warning">Less than 10 seconds gives the array very little rest. A 10 to 20 second rest is recommended.</string>
-    <string name="privacy_one_minute_cap">Stops immediately when use ends. One uninterrupted use can signal for at most 1 minute.</string>
+    <string name="privacy_one_minute_cap">Stops immediately when use ends. Loops in light and rest cycles while permission use continues.</string>
     <string name="privacy_replace_warning">Saving will replace the existing rule for this activity and app.</string>
 
     <!-- Bluetooth device rules -->

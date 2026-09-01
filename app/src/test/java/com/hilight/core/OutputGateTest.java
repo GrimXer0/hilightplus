@@ -112,4 +112,29 @@ public final class OutputGateTest {
         assertEquals(OutputGate.Layer.BLANK, gate.next(TIMEOUT + 200));
         assertEquals(OutputGate.Layer.IDLE, gate.next(TIMEOUT + 233));
     }
+
+    @Test
+    public void indefiniteAmbientStaysInAmbientLayerIndefinitely() {
+        OutputGate gate = new OutputGate();
+        gate.armAmbient(0, 0); // 0 indicates indefinite / no auto-off
+
+        assertEquals(OutputGate.Layer.AMBIENT, gate.next(1_000));
+        assertEquals(OutputGate.Layer.AMBIENT, gate.next(100_000));
+        assertEquals(OutputGate.Layer.AMBIENT, gate.next(10_000_000));
+        assertFalse(gate.isAmbientHeld());
+        assertEquals(-1, gate.ambientRemainingMs(100_000));
+    }
+
+    @Test
+    public void indefiniteAlertStaysInAlertLayerUntilCleared() {
+        OutputGate gate = new OutputGate();
+        gate.startAlert(1_000, 0); // 0 indicates indefinite alert
+
+        assertEquals(OutputGate.Layer.ALERT, gate.next(2_000));
+        assertEquals(OutputGate.Layer.ALERT, gate.next(100_000));
+        assertTrue(gate.isAlertHeld());
+
+        gate.clearAlert();
+        assertFalse(gate.isAlertHeld());
+    }
 }

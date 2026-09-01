@@ -23,6 +23,7 @@ data class GuardState(
     val batteryGuard: Boolean = true,
     val batteryPct: Int = 100,
     val batteryMinPct: Int = Limits.BATTERY_DEFAULT_PCT,
+    val safetiesEnabled: Boolean = true,
 ) {
     /** Why the array must stay dark right now, or null if it may light. */
     fun suppression(): Suppression? {
@@ -48,9 +49,9 @@ data class GuardState(
         if (quietEnabled && !quietDim && inQuietWindow) return Suppression.QUIET_HOURS
         // Battery Saver is a direct request to stop spending power on extras, so it outranks the
         // level threshold and holds even on the charger.
-        if (saverGuard && powerSaveMode) return Suppression.POWER_SAVER
+        if (safetiesEnabled && saverGuard && powerSaveMode) return Suppression.POWER_SAVER
         // strictly below, to match the "Pause below N%" label on the slider
-        if (batteryGuard && batteryPct < batteryMinPct) return Suppression.LOW_BATTERY
+        if (safetiesEnabled && batteryGuard && batteryPct < batteryMinPct) return Suppression.LOW_BATTERY
         return null
     }
 }

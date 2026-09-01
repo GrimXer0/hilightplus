@@ -157,7 +157,7 @@ The renderer enforces these limits even if app state is edited:
   enforces that five-minute ceiling, so a modified bridge document cannot bypass it.
 - Notification effects are limited to 1 minute.
 - Privacy activity rules run only while the microphone or camera remains active. Their default rhythm
-  is 10 seconds on, 10 seconds off, with a 1-minute maximum per continuous use.
+  is 10 seconds on, 10 seconds off, looping while active.
 - Sustained brightness tapers after 10 seconds of continuous light.
 - The array can be active for at most half of any 10-minute window.
 - Battery Saver, low-battery, quiet-hours, screen-state, and Do Not Disturb rules can pause output.

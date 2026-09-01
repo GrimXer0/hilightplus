@@ -145,6 +145,7 @@ fun SetupScreen(store: Store) {
     val batteryGuard by store.batteryGuard.collectAsStateWithLifecycle()
     val batteryMinPct by store.batteryMinPct.collectAsStateWithLifecycle()
     val saverGuard by store.saverGuard.collectAsStateWithLifecycle()
+    val safetiesEnabled by store.safetiesEnabled.collectAsStateWithLifecycle()
     val suppression by store.suppression.collectAsStateWithLifecycle()
     val respectDnd by store.respectDnd.collectAsStateWithLifecycle()
     val quietDim by store.quietDim.collectAsStateWithLifecycle()
@@ -163,6 +164,7 @@ fun SetupScreen(store: Store) {
     var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
     var selfTestCountdown by remember { mutableIntStateOf(0) }
     var confirmingFaceDown by remember { mutableStateOf(false) }
+    var confirmingDisableSafeties by remember { mutableStateOf(false) }
     val updateScope = rememberCoroutineScope()
     val conversations by store.conversations.collectAsStateWithLifecycle()
 
@@ -188,23 +190,43 @@ fun SetupScreen(store: Store) {
     PixelCard(tone = 2) {
         SectionTitle(
             stringResource(R.string.setup_auto_off_title),
-            trailing = { Caption(formatDuration(timeoutMs)) },
+            trailing = {
+                if (safetiesEnabled) {
+                    Caption(formatDuration(timeoutMs))
+                } else {
+                    LivePill(stringResource(R.string.setup_safeties_disabled_pill), ok = false)
+                }
+            },
         )
-        Caption(stringResource(R.string.setup_auto_off_body))
-        Caption(stringResource(R.string.setup_auto_off_protection))
-        GatedDurationSlider(
-            label = stringResource(R.string.setup_stay_on_for),
-            valueMs = timeoutMs,
-            minMs = 5_000,
-            safeMaxMs = Limits.WARN_ABOVE_MS,
-            extendedMaxMs = Limits.AMBIENT_MAX_MS,
-            unlockLabel = stringResource(R.string.setup_allow_five_minutes),
-            warnFirst = stringResource(R.string.setup_warn_long_title) to
-                stringResource(R.string.setup_warn_long_body),
-            warnSecond = stringResource(R.string.setup_warn_long_confirm_title) to
-                stringResource(R.string.setup_warn_long_confirm_body),
-            onChange = { store.setAmbientTimeoutMs(it) },
-        )
+        if (safetiesEnabled) {
+            Caption(stringResource(R.string.setup_auto_off_body))
+            Caption(stringResource(R.string.setup_auto_off_protection))
+            GatedDurationSlider(
+                label = stringResource(R.string.setup_stay_on_for),
+                valueMs = timeoutMs,
+                minMs = 5_000,
+                safeMaxMs = Limits.WARN_ABOVE_MS,
+                extendedMaxMs = Limits.AMBIENT_MAX_MS,
+                unlockLabel = stringResource(R.string.setup_allow_five_minutes),
+                warnFirst = stringResource(R.string.setup_warn_long_title) to
+                    stringResource(R.string.setup_warn_long_body),
+                warnSecond = stringResource(R.string.setup_warn_long_confirm_title) to
+                    stringResource(R.string.setup_warn_long_confirm_body),
+                onChange = { store.setAmbientTimeoutMs(it) },
+            )
+        } else {
+            Caption(stringResource(R.string.setup_safeties_disabled_body))
+        }
+        ToggleRow(
+            label = stringResource(R.string.setup_safeties_toggle),
+            checked = safetiesEnabled,
+        ) { wanted ->
+            if (wanted) {
+                store.setSafetiesEnabled(true)
+            } else {
+                confirmingDisableSafeties = true
+            }
+        }
     }
 
     PixelCard {
@@ -303,6 +325,23 @@ fun SetupScreen(store: Store) {
                 confirmingFaceDown = false
             },
             onDismiss = { confirmingFaceDown = false },
+        )
+    }
+
+    if (confirmingDisableSafeties) {
+        DoubleConfirm(
+            firstTitle = stringResource(R.string.setup_disable_safeties_warn_title),
+            firstBody = stringResource(R.string.setup_disable_safeties_warn_body),
+            secondTitle = stringResource(R.string.setup_disable_safeties_confirm_title),
+            secondBody = stringResource(R.string.setup_disable_safeties_confirm_body),
+            confirmLabel = stringResource(R.string.setup_disable_safeties_action),
+            onConfirmed = {
+                confirmingDisableSafeties = false
+                store.setSafetiesEnabled(false)
+            },
+            onCancelled = {
+                confirmingDisableSafeties = false
+            },
         )
     }
 

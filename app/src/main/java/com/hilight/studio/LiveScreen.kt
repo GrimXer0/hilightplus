@@ -55,6 +55,8 @@ private fun SafetyState(status: HelperStatus) {
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when {
+            !status.safetiesEnabled ->
+                Caption(stringResource(R.string.live_safeties_disabled))
             status.resting ->
                 Caption(stringResource(R.string.live_safety_resting))
             status.ambientHeld || remaining == 0L ->

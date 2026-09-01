@@ -68,6 +68,7 @@
     <!-- "Auto-off in %1$ds · duty used %2$d%%" — "used" is left implied: the line has to stay on one
          row next to the pid caption -->
     <string name="live_safety_countdown">自動オフまで %1$d秒 · 点灯時間 %2$d%%</string>
+    <string name="live_safeties_disabled">常時点灯 · 安全保護オフ</string>
 
     <!-- Renderer diagnostics under the countdown. %1$d is the process id, %2$s one of the two
          session states below. "pid" stays as it is: it is what the reader would search for. -->

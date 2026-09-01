@@ -285,11 +285,11 @@ authoritative snapshot, so duplicate callbacks and process death cannot leave a 
 stuck. Package names are used only in memory to match the user's rules and are not written to logs or
 status files.
 
-Each continuous use gets one monotonic one-minute episode. The default cycle is 10 seconds lit and 10
-seconds released. If use stops after five seconds, output stops after five seconds. Overlapping apps
-share the same episode for an any-app rule, so switching recorders cannot restart the one-minute cap.
-Camera wins over microphone only when an eligible camera rule exists; an unconfigured camera cannot
-silence a configured microphone rule.
+Each continuous use gets one monotonic episode. The default cycle is 10 seconds lit and 10
+seconds released, looping as long as permission use continues. If use stops after five seconds,
+output stops after five seconds. Overlapping apps share the same episode for an any-app rule, so
+switching recorders maintains the synchronized cycle. Camera wins over microphone only when an
+eligible camera rule exists; an unconfigured camera cannot silence a configured microphone rule.
 
 ## Known limits
 

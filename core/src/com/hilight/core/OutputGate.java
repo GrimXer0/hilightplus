@@ -37,7 +37,7 @@ final class OutputGate {
     void startAlert(long elapsedRealtime, long durationMs) {
         alertHeld = true;
         alertStart = elapsedRealtime;
-        alertEnd = deadlineAfter(elapsedRealtime, durationMs);
+        alertEnd = durationMs <= 0 ? Long.MAX_VALUE : deadlineAfter(elapsedRealtime, durationMs);
     }
 
     /**
@@ -54,9 +54,9 @@ final class OutputGate {
         blanked = false;
     }
 
-    /** Starts a fresh auto-off window. Only a deliberate user action should call this. */
+    /** Starts a fresh auto-off window (or indefinite window if timeoutMs <= 0). Only a deliberate user action should call this. */
     void armAmbient(long elapsedRealtime, long timeoutMs) {
-        ambientDeadline = deadlineAfter(elapsedRealtime, timeoutMs);
+        ambientDeadline = timeoutMs <= 0 ? Long.MAX_VALUE : deadlineAfter(elapsedRealtime, timeoutMs);
         blanked = false;
     }
 
@@ -81,6 +81,7 @@ final class OutputGate {
     }
 
     long ambientRemainingMs(long elapsedRealtime) {
+        if (ambientDeadline == Long.MAX_VALUE) return -1;
         return Math.max(0, ambientDeadline - elapsedRealtime);
     }
 
@@ -92,10 +93,10 @@ final class OutputGate {
     /** The layer for this frame. Expires the alert and takes the blank latch as a side effect. */
     Layer next(long elapsedRealtime) {
         if (alertHeld) {
-            if (elapsedRealtime < alertEnd) return Layer.ALERT;
+            if (alertEnd == Long.MAX_VALUE || elapsedRealtime < alertEnd) return Layer.ALERT;
             clearAlert();
         }
-        if (elapsedRealtime >= ambientDeadline) {
+        if (ambientDeadline != Long.MAX_VALUE && elapsedRealtime >= ambientDeadline) {
             if (blanked) return Layer.IDLE;
             blanked = true;
             return Layer.BLANK;

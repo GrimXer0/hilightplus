@@ -183,4 +183,11 @@ class GuardStateTest {
             GuardState(quietEnabled = true, inQuietWindow = true, powerSaveMode = true).suppression(),
         )
     }
+
+    @Test
+    fun `disabled safeties bypasses power saver and low battery suppression`() {
+        val s = GuardState(safetiesEnabled = false, powerSaveMode = true, batteryPct = 1)
+        assertNull(s.suppression())
+        assertNull(s.alertSuppression())
+    }
 }

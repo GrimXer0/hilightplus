@@ -16,7 +16,7 @@ public final class PrivacySchedulerTest {
             new PrivacyScheduler.Rule("camera-any", PrivacyScheduler.Activity.CAMERA, "*", 10_000, 10_000);
 
     @Test
-    public void defaultRhythmStopsAtOneMinute() {
+    public void defaultRhythmKeepsLoopingWhileActive() {
         PrivacyScheduler s = scheduler(MIC_ANY);
         s.updateActive(set(use(PrivacyScheduler.Activity.MICROPHONE, 10001, "recorder")), 1_000);
 
@@ -28,8 +28,11 @@ public final class PrivacySchedulerTest {
         assertPhase(s, 41_000, PrivacyScheduler.Phase.LIT);
         assertPhase(s, 51_000, PrivacyScheduler.Phase.COOLDOWN);
         assertPhase(s, 60_999, PrivacyScheduler.Phase.COOLDOWN);
-        assertPhase(s, 61_000, PrivacyScheduler.Phase.EXHAUSTED);
-        assertPhase(s, 90_000, PrivacyScheduler.Phase.EXHAUSTED);
+        assertPhase(s, 61_000, PrivacyScheduler.Phase.LIT);
+        assertPhase(s, 71_000, PrivacyScheduler.Phase.COOLDOWN);
+        assertPhase(s, 81_000, PrivacyScheduler.Phase.LIT);
+        assertPhase(s, 91_000, PrivacyScheduler.Phase.COOLDOWN);
+        assertPhase(s, 121_000, PrivacyScheduler.Phase.LIT);
     }
 
     @Test
@@ -44,7 +47,7 @@ public final class PrivacySchedulerTest {
 
         s.updateActive(set(use), 8_000);
         assertPhase(s, 8_000, PrivacyScheduler.Phase.LIT);
-        assertPhase(s, 68_000, PrivacyScheduler.Phase.EXHAUSTED);
+        assertPhase(s, 68_000, PrivacyScheduler.Phase.LIT);
     }
 
     @Test
@@ -76,7 +79,7 @@ public final class PrivacySchedulerTest {
         s.updateActive(set(a), 0);
         s.updateActive(set(a, b), 40_000);
         s.updateActive(set(b), 50_000);
-        assertPhase(s, 60_000, PrivacyScheduler.Phase.EXHAUSTED);
+        assertPhase(s, 60_000, PrivacyScheduler.Phase.LIT);
 
         s.updateActive(Collections.emptySet(), 61_000);
         s.updateActive(set(b), 70_000);
@@ -93,7 +96,7 @@ public final class PrivacySchedulerTest {
 
         s.setRules(Arrays.asList(MIC_ANY, CAMERA_ANY));
         assertEquals(PrivacyScheduler.Activity.CAMERA, s.decision(1_000).activity);
-        assertPhase(s, 60_000, PrivacyScheduler.Phase.EXHAUSTED);
+        assertPhase(s, 60_000, PrivacyScheduler.Phase.LIT);
     }
 
     @Test

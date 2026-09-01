@@ -51,6 +51,11 @@ final class SafetyGuard {
 
     /** Applies limits using monotonic elapsed realtime supplied by the renderer. */
     int[] apply(int[] frame, long elapsedRealtime, double dim) {
+        return apply(frame, elapsedRealtime, dim, true);
+    }
+
+    /** Applies limits or passes through output when safeties are disabled. */
+    int[] apply(int[] frame, long elapsedRealtime, double dim, boolean safetiesEnabled) {
         if (lastAppliedAt != Long.MIN_VALUE && elapsedRealtime < lastAppliedAt) {
             // elapsedRealtime() cannot move backwards in production. Clamping keeps a malformed
             // host input from subtracting already-accounted light time or extending a limit.
@@ -67,6 +72,11 @@ final class SafetyGuard {
             int[] dimmed = new int[frame.length];
             for (int i = 0; i < frame.length; i++) dimmed[i] = Renderer.scale(frame[i], dim);
             frame = dimmed;
+        }
+
+        if (!safetiesEnabled) {
+            noteOutput(FrameVisibility.isVisible(frame));
+            return frame;
         }
 
         if (resting || litMsInWindow >= dutyWindowMs * maxDuty) {

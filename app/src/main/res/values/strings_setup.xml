@@ -17,6 +17,14 @@
     <string name="setup_auto_off_title">Auto-off</string>
     <string name="setup_auto_off_body">The always-on look switches itself off after this. App rules still work.</string>
     <string name="setup_auto_off_protection">Hardware protection is always on: brightness eases down after 10s of unbroken light, and the array rests if it has been lit for more than half of the last 10 minutes.</string>
+    <string name="setup_safeties_toggle">Auto-off and safety limits</string>
+    <string name="setup_safeties_disabled_pill">Safeties off</string>
+    <string name="setup_safeties_disabled_body">Auto-off and hardware protections are turned off. The array may stay lit indefinitely without duty-cycle limits or brightness tapering.</string>
+    <string name="setup_disable_safeties_warn_title">Turn off auto-off &amp; safeties?</string>
+    <string name="setup_disable_safeties_warn_body">Disabling safety protections allows continuous illumination. This removes auto-off timers, duty-cycle rests, and thermal brightness tapering. It can significantly increase battery drain and causes sustained wear on the LEDs.</string>
+    <string name="setup_disable_safeties_confirm_title">Disable all protections?</string>
+    <string name="setup_disable_safeties_confirm_body">Are you sure? The LED array will no longer shut off automatically and will bypass all duty-cycle safeguards until you re-enable this switch.</string>
+    <string name="setup_disable_safeties_action">Turn off safeties</string>
     <string name="setup_stay_on_for">Stay on for</string>
 
     <!-- The two-step warning shown before the array may stay lit for minutes at a time. The first

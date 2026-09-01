@@ -19,6 +19,14 @@
     <!-- "Hardware protection is always on: brightness eases down after 10s of unbroken light, and the
          array rests if it has been lit for more than half of the last 10 minutes." -->
     <string name="setup_auto_off_protection">ハードウェア保護は常に有効です。10 秒続けて点灯すると明るさが徐々に下がり、直近 10 分のうち半分以上点灯していた場合は LED アレイが休止します。</string>
+    <string name="setup_safeties_toggle">自動オフと安全保護</string>
+    <string name="setup_safeties_disabled_pill">安全保護オフ</string>
+    <string name="setup_safeties_disabled_body">自動オフおよびハードウェア保護が無効化されています。点灯時間制限や明るさ制限なしで点灯し続けます。</string>
+    <string name="setup_disable_safeties_warn_title">自動オフと安全保護をオフにしますか？</string>
+    <string name="setup_disable_safeties_warn_body">安全保護を無効にすると常時点灯が可能になります。自動オフタイマー、デューティサイクルの休止、発熱対策の明るさ低下が無効化されます。バッテリー消費が増加し、LED に負荷がかかります。</string>
+    <string name="setup_disable_safeties_confirm_title">すべての保護を無効化しますか？</string>
+    <string name="setup_disable_safeties_confirm_body">本当によろしいですか？このスイッチを再度オンにするまで、LED アレイは自動でオフにならず、すべての保護機能がバイパスされます。</string>
+    <string name="setup_disable_safeties_action">保護をオフにする</string>
     <!-- "Stay on for" -->
     <string name="setup_stay_on_for">点灯時間</string>
 

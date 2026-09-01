@@ -70,4 +70,27 @@ public final class SafetyGuardTest {
 
         assertArrayEquals(new int[]{Renderer.scale(RED[0], 0.5)}, guard.apply(RED, 0, 0.5));
     }
+
+    @Test
+    public void disabledSafetiesBypassesDutyCycleLimitAndRestingState() {
+        SafetyGuard guard = new SafetyGuard(100, 0.5, 1_000, 20, 0.5);
+
+        for (int now = 0; now <= 40; now += 10) {
+            assertArrayEquals(RED, guard.apply(RED, now, 1.0, false));
+        }
+        // At 50, standard safety would rest and return {0}. With safeties disabled, it stays RED and not resting.
+        assertArrayEquals(RED, guard.apply(RED, 50, 1.0, false));
+        assertFalse(guard.isResting());
+    }
+
+    @Test
+    public void disabledSafetiesBypassesBrightnessTaper() {
+        SafetyGuard guard = new SafetyGuard(1_000, 0.5, 20, 20, 0.5);
+
+        assertArrayEquals(RED, guard.apply(RED, 0, 1.0, false));
+        assertArrayEquals(RED, guard.apply(RED, 10, 1.0, false));
+        assertArrayEquals(RED, guard.apply(RED, 20, 1.0, false));
+        // At 30, standard safety would scale to 0.75. With safeties disabled, it stays full RED.
+        assertArrayEquals(RED, guard.apply(RED, 30, 1.0, false));
+    }
 }

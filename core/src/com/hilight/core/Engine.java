@@ -103,6 +103,7 @@ public final class Engine {
 
     private double dim = 1.0;
     private long ambientTimeoutMs = DEFAULT_AMBIENT_TIMEOUT_MS;
+    private boolean safetiesEnabled = true;
 
     public Engine() {
         this(
@@ -249,13 +250,18 @@ public final class Engine {
                 renderingPrivacy = false;
                 renderedPrivacyRule = null;
             }
-            ambientTimeoutMs = Math.max(
-                    1_000,
-                    Math.min(
-                            MAX_AMBIENT_TIMEOUT_MS,
-                            o.optLong("ambientTimeoutMs", DEFAULT_AMBIENT_TIMEOUT_MS)
-                    )
-            );
+            safetiesEnabled = o.optBoolean("safetiesEnabled", true);
+            if (safetiesEnabled) {
+                ambientTimeoutMs = Math.max(
+                        1_000,
+                        Math.min(
+                                MAX_AMBIENT_TIMEOUT_MS,
+                                o.optLong("ambientTimeoutMs", DEFAULT_AMBIENT_TIMEOUT_MS)
+                        )
+                );
+            } else {
+                ambientTimeoutMs = o.optLong("ambientTimeoutMs", 0);
+            }
             dim = Math.max(0.02, Math.min(1.0, o.optDouble("dim", 1.0)));
             // Only a deliberate user action ("arm") may start a fresh window. Automatic pushes — an
             // alert firing, a foreground override, the app being backgrounded — must not, or the array
@@ -265,7 +271,7 @@ public final class Engine {
             // sends it, but the bootstrap file the app drops for a not-yet-running helper is just
             // {"enabled":false}, and defaulting to true let that open a window nobody asked for.
             if (o.optBoolean("arm", false)) {
-                gate.armAmbient(elapsedRealtime, ambientTimeoutMs);
+                gate.armAmbient(elapsedRealtime, safetiesEnabled ? ambientTimeoutMs : 0);
             }
             JSONObject a = o.optJSONObject("alert");
             if (a == null) {
@@ -282,7 +288,9 @@ public final class Engine {
                     alert = a;
                     long asked = a.optLong("durationMs", 4000);
                     // an open-ended alert (a "while this app is open" hold) still gets the global cap
-                    long dur = asked <= 0 ? ambientTimeoutMs : Math.min(asked, ALERT_MAX_MS);
+                    long dur = asked <= 0
+                            ? (safetiesEnabled ? ambientTimeoutMs : 0)
+                            : (safetiesEnabled ? Math.min(asked, ALERT_MAX_MS) : asked);
                     gate.startAlert(elapsedRealtime, dur);
                     renderer.reset();
                     Log.i("alert " + id + " " + a.optString("pattern", "pulse") + " for " + dur + "ms"
@@ -325,6 +333,7 @@ public final class Engine {
                 o.put("alertId", alertId);
                 o.put("timeoutMs", ambientTimeoutMs);
                 o.put("dim", dim);
+                o.put("safetiesEnabled", safetiesEnabled);
                 o.put("ambientRemainingMs", gate.ambientRemainingMs(elapsedRealtimeClock.nowMs()));
                 o.put("ambientHeld", gate.isAmbientHeld());
                 o.put("resting", safety.isResting());
@@ -519,7 +528,7 @@ public final class Engine {
      * of the current window, and tapers brightness under sustained light.
      */
     private int[] protect(int[] frame, long elapsedRealtime) {
-        return safety.apply(frame, elapsedRealtime, dim);
+        return safety.apply(frame, elapsedRealtime, dim, safetiesEnabled);
     }
 
     /**
@@ -531,7 +540,7 @@ public final class Engine {
      * array had actually been resting.
      */
     private void noteDark(long elapsedRealtime) {
-        safety.apply(BLANK, elapsedRealtime, dim);
+        safety.apply(BLANK, elapsedRealtime, dim, safetiesEnabled);
     }
 
     /** Hands the array back to Android, if we are holding it. */

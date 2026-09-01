@@ -335,6 +335,9 @@ class Store private constructor(private val app: Context) {
     private val _respectDnd = MutableStateFlow(prefs.getBoolean("respectDnd", true))
     val respectDnd: StateFlow<Boolean> = _respectDnd.asStateFlow()
 
+    private val _safetiesEnabled = MutableStateFlow(prefs.getBoolean("safetiesEnabled", true))
+    val safetiesEnabled: StateFlow<Boolean> = _safetiesEnabled.asStateFlow()
+
     private val _suppression = MutableStateFlow<Suppression?>(null)
     val suppression: StateFlow<Suppression?> = _suppression.asStateFlow()
 
@@ -788,6 +791,13 @@ class Store private constructor(private val app: Context) {
         prefs.edit().putBoolean("saverGuard", v).apply()
         refreshSuppression()
         pushCurrent()
+    }
+
+    fun setSafetiesEnabled(v: Boolean) {
+        _safetiesEnabled.value = v
+        prefs.edit().putBoolean("safetiesEnabled", v).apply()
+        refreshSuppression()
+        pushCurrent(arm = !v)
     }
 
     fun setRespectDnd(v: Boolean) {
@@ -1601,6 +1611,7 @@ class Store private constructor(private val app: Context) {
         batteryGuard = _batteryGuard.value,
         batteryPct = batteryPct(),
         batteryMinPct = _batteryMinPct.value,
+        safetiesEnabled = _safetiesEnabled.value,
     )
 
     /** Why the array must stay dark right now, or null. */
@@ -1822,6 +1833,7 @@ class Store private constructor(private val app: Context) {
             privacyOutputEnabled = privacyAllowed,
             stateRevision = revision,
             manualBlackClearRequestId = effectiveManualRequestId,
+            safetiesEnabled = _safetiesEnabled.value,
         )
         pushUsingStatus(active, activeStatus, json)
         if ((active.transport == Transport.ADB || active.transport == Transport.ROOT) &&
