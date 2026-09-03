@@ -15,7 +15,8 @@ internal class FaceDownSensorTracker(
     private val onReading: (FaceDownState, Long) -> Unit,
 ) : SensorEventListener {
     private val manager = context.getSystemService(SensorManager::class.java)
-    private val sensor = findSensor(manager)
+    private val gravitySensor = findGravitySensor(manager)
+    private val proximitySensor = findProximitySensor(manager)
     private val detector = FaceDownDetector()
     @Volatile private var running = false
     private var watchStartedElapsedMs = 0L
@@ -41,22 +42,32 @@ internal class FaceDownSensorTracker(
         detector.reset()
         watchStartedElapsedMs = 0L
         lastSampleElapsedMs = 0L
-        val selected = sensor
-        if (manager == null || selected == null) {
+        val grav = gravitySensor
+        val prox = proximitySensor
+        if (manager == null || grav == null || prox == null) {
             onReading(FaceDownState.UNAVAILABLE, SystemClock.elapsedRealtime())
             return
         }
-        running = manager.registerListener(
+        val gravOk = manager.registerListener(
             this,
-            selected,
+            grav,
             SensorManager.SENSOR_DELAY_NORMAL,
             0,
             handler,
         )
-        if (!running) {
+        val proxOk = manager.registerListener(
+            this,
+            prox,
+            SensorManager.SENSOR_DELAY_NORMAL,
+            0,
+            handler,
+        )
+        if (!gravOk || !proxOk) {
+            manager.unregisterListener(this)
             onReading(FaceDownState.UNAVAILABLE, SystemClock.elapsedRealtime())
             return
         }
+        running = true
         val now = SystemClock.elapsedRealtime()
         watchStartedElapsedMs = now
         onReading(FaceDownState.CHECKING, now)
@@ -75,14 +86,27 @@ internal class FaceDownSensorTracker(
     }
 
     override fun onSensorChanged(event: SensorEvent) {
-        if (!running || event.values.size < 3) return
-        // SensorEvent timestamp bases have varied; use the same monotonic clock as Store's fences.
+        if (!running) return
         val now = SystemClock.elapsedRealtime()
-        lastSampleElapsedMs = now
-        onReading(
-            detector.update(event.values[0], event.values[1], event.values[2], now),
-            now,
-        )
+        when {
+            event.sensor.type == Sensor.TYPE_PROXIMITY || event.sensor == proximitySensor -> {
+                val distance = event.values.firstOrNull() ?: return
+                val maxRange = proximitySensor?.maximumRange ?: return
+                val isNear = isProximityNear(distance, maxRange)
+                lastSampleElapsedMs = now
+                onReading(detector.updateProximity(isNear, now), now)
+            }
+            event.sensor.type == Sensor.TYPE_GRAVITY ||
+            event.sensor.type == Sensor.TYPE_ACCELEROMETER ||
+            event.sensor == gravitySensor -> {
+                if (event.values.size < 3) return
+                lastSampleElapsedMs = now
+                onReading(
+                    detector.updateGravity(event.values[0], event.values[1], event.values[2], now),
+                    now,
+                )
+            }
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -90,15 +114,22 @@ internal class FaceDownSensorTracker(
     companion object {
         private const val STALE_CHECK_MS = 1_000L
 
-        fun hasSensor(context: Context): Boolean =
-            findSensor(context.getSystemService(SensorManager::class.java)) != null
+        fun hasSensor(context: Context): Boolean {
+            val sm = context.getSystemService(SensorManager::class.java)
+            return findGravitySensor(sm) != null && findProximitySensor(sm) != null
+        }
 
         /** Prefer wake-up sensors so a screen-off orientation change can reach the foreground service. */
-        private fun findSensor(manager: SensorManager?): Sensor? = manager?.let {
+        private fun findGravitySensor(manager: SensorManager?): Sensor? = manager?.let {
             it.getDefaultSensor(Sensor.TYPE_GRAVITY, true)
                 ?: it.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true)
                 ?: it.getDefaultSensor(Sensor.TYPE_GRAVITY, false)
                 ?: it.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, false)
+        }
+
+        private fun findProximitySensor(manager: SensorManager?): Sensor? = manager?.let {
+            it.getDefaultSensor(Sensor.TYPE_PROXIMITY, true)
+                ?: it.getDefaultSensor(Sensor.TYPE_PROXIMITY, false)
         }
     }
 }

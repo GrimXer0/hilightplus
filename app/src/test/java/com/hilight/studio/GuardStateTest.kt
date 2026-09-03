@@ -2,6 +2,7 @@ package com.hilight.studio
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GuardStateTest {
@@ -44,7 +45,7 @@ class GuardStateTest {
     @Test
     fun `manual preview bypasses only face down gate`() {
         val faceGate = GuardState(faceDownOnly = true, faceDown = false)
-        val batteryGate = faceGate.copy(batteryPct = 1)
+        val saverGate = faceGate.copy(powerSaveMode = true)
 
         assertNull(faceGate.outputSuppression(true, AlertSource.PREVIEW))
         assertEquals(
@@ -52,9 +53,22 @@ class GuardStateTest {
             faceGate.outputSuppression(true, AlertSource.NOTIFICATION),
         )
         assertEquals(
-            Suppression.LOW_BATTERY,
-            batteryGate.outputSuppression(true, AlertSource.PREVIEW),
+            Suppression.POWER_SAVER,
+            saverGate.outputSuppression(true, AlertSource.PREVIEW),
         )
+    }
+
+    @Test
+    fun `battery saver alert bypasses power saver guard but respects face down gate`() {
+        val faceGate = GuardState(faceDownOnly = true, faceDown = false, powerSaveMode = true)
+        // Gated by face down when faceDownOnly is on
+        assertEquals(
+            Suppression.NOT_FACE_DOWN,
+            faceGate.outputSuppression(true, AlertSource.BATTERY_SAVER),
+        )
+        // Allowed when face down (or faceDownOnly = false) even with powerSaveMode = true
+        val faceDownSaver = faceGate.copy(faceDown = true)
+        assertNull(faceDownSaver.outputSuppression(true, AlertSource.BATTERY_SAVER))
     }
 
     @Test
@@ -71,41 +85,18 @@ class GuardStateTest {
     }
 
     @Test
-    fun `the default threshold only bites in single digits`() {
-        // the reported case: 10 or 11 percent off the charger used to go dark at the old 20 default
-        assertNull(GuardState(batteryPct = 11).suppression())
-        assertNull(GuardState(batteryPct = 10).suppression())
-        assertEquals(Suppression.LOW_BATTERY, GuardState(batteryPct = 9).suppression())
+    fun `low battery does not pause the array`() {
+        assertNull(GuardState(batteryPct = 1).suppression())
+        assertNull(GuardState(batteryPct = 9).suppression())
     }
 
     @Test
-    fun `the threshold is strictly below its label`() {
-        val at20 = GuardState(batteryPct = 20, batteryMinPct = 20)
-        assertNull(at20.suppression())
-        assertEquals(Suppression.LOW_BATTERY, at20.copy(batteryPct = 19).suppression())
-    }
-
-    @Test
-    fun `a user raised threshold is honoured`() {
-        assertEquals(
-            Suppression.LOW_BATTERY,
-            GuardState(batteryPct = 22, batteryMinPct = 25).suppression(),
-        )
-    }
-
-    @Test
-    fun `charging bypasses the level guard but not battery saver`() {
-        // Store maps a charging phone to 100, so the level guard cannot fire
-        assertNull(GuardState(batteryPct = 100, batteryMinPct = 50).suppression())
+    fun `charging does not pause the array but battery saver does`() {
+        assertNull(GuardState(batteryPct = 100).suppression())
         assertEquals(
             Suppression.POWER_SAVER,
             GuardState(batteryPct = 100, powerSaveMode = true).suppression(),
         )
-    }
-
-    @Test
-    fun `the level guard can be turned off entirely`() {
-        assertNull(GuardState(batteryGuard = false, batteryPct = 1).suppression())
     }
 
     @Test
@@ -121,17 +112,6 @@ class GuardStateTest {
         )
     }
 
-    @Test
-    fun `a dimmed quiet window still lights`() {
-        assertEquals(
-            Suppression.QUIET_HOURS,
-            GuardState(quietEnabled = true, inQuietWindow = true).suppression(),
-        )
-        assertNull(
-            GuardState(quietEnabled = true, quietDim = true, inQuietWindow = true).suppression(),
-        )
-    }
-
     // ---------------------------------------------------------------- notification flashes
 
     @Test
@@ -139,12 +119,6 @@ class GuardStateTest {
         val s = GuardState(screenOffOnly = true, screenOn = true)
         assertEquals(Suppression.SCREEN_ON, s.suppression())
         assertNull(s.alertSuppression())
-    }
-
-    @Test
-    fun `quiet hours silence a flash too`() {
-        val s = GuardState(quietEnabled = true, inQuietWindow = true)
-        assertEquals(Suppression.QUIET_HOURS, s.alertSuppression())
     }
 
     @Test
@@ -156,17 +130,8 @@ class GuardStateTest {
     }
 
     @Test
-    fun `a flat battery silences a flash too`() {
-        assertEquals(
-            Suppression.LOW_BATTERY,
-            GuardState(batteryPct = 2).alertSuppression(),
-        )
-    }
-
-    @Test
-    fun `a dimmed quiet window still lets a flash through`() {
-        val s = GuardState(quietEnabled = true, quietDim = true, inQuietWindow = true)
-        assertNull(s.alertSuppression())
+    fun `a low battery does not silence a flash`() {
+        assertNull(GuardState(batteryPct = 2).alertSuppression())
     }
 
     @Test
@@ -177,17 +142,115 @@ class GuardStateTest {
     }
 
     @Test
-    fun `quiet hours outrank battery saver`() {
-        assertEquals(
-            Suppression.QUIET_HOURS,
-            GuardState(quietEnabled = true, inQuietWindow = true, powerSaveMode = true).suppression(),
-        )
+    fun `power saver suppression remains active regardless of safetiesEnabled`() {
+        val s = GuardState(safetiesEnabled = false, powerSaveMode = true, batteryPct = 1)
+        assertEquals(Suppression.POWER_SAVER, s.suppression())
+        assertEquals(Suppression.POWER_SAVER, s.alertSuppression())
     }
 
     @Test
-    fun `disabled safeties bypasses power saver and low battery suppression`() {
-        val s = GuardState(safetiesEnabled = false, powerSaveMode = true, batteryPct = 1)
-        assertNull(s.suppression())
-        assertNull(s.alertSuppression())
+    fun `battery color scales hue smoothly from red at 0 pct to green at 100 pct`() {
+        val red = batteryColorForPct(0)
+        val yellow = batteryColorForPct(50)
+        val green = batteryColorForPct(100)
+
+        // Red (0%): Red component 255, Green 0
+        assertEquals(0xFF, (red shr 16) and 0xFF)
+        assertEquals(0x00, (red shr 8) and 0xFF)
+
+        // Yellow (50%): Hue is ~67.5 deg
+        assertTrue(((yellow shr 16) and 0xFF) > 200)
+        assertEquals(0xFF, (yellow shr 8) and 0xFF)
+
+        // Green (100%): Hue is 135 deg, Green is 255, Red is 0
+        assertEquals(0x00, (green shr 16) and 0xFF)
+        assertEquals(0xFF, (green shr 8) and 0xFF)
+    }
+
+    @Test
+    fun `charge fill renders upward from bottom LED 4 to top LED 0 across layers`() {
+        val renderer = com.hilight.core.Renderer()
+        val cfg = org.json.JSONObject()
+            .put("mode", "charge_fill")
+            .put("speedMs", 1000)
+            .put("color", 0xFF00FF00.toInt())
+
+        // Bottom layer 0 is LED 4
+        // Layer 1 is LEDs 3, 5
+        // Layer 2 is LEDs 2, 6
+        // Layer 3 is LEDs 1, 7
+        // Layer 4 is LED 0
+
+        // At t = 200ms (diff = 1.0 for layer 0): bottom LED 4 is lit, rest dark
+        val frame1 = renderer.frame(cfg, 200, 8)
+        assertEquals(0xFF00FF00.toInt(), frame1[4])
+        assertEquals(0xFF000000.toInt(), frame1[0])
+
+        // At t = 600ms (fillPos = 3.0): layers 0, 1, 2 fully lit (LEDs 4, 3, 5, 2, 6)
+        val frame2 = renderer.frame(cfg, 600, 8)
+        assertEquals(0xFF00FF00.toInt(), frame2[4])
+        assertEquals(0xFF00FF00.toInt(), frame2[3])
+        assertEquals(0xFF00FF00.toInt(), frame2[5])
+        assertEquals(0xFF00FF00.toInt(), frame2[2])
+        assertEquals(0xFF00FF00.toInt(), frame2[6])
+        assertEquals(0xFF000000.toInt(), frame2[0])
+
+        // At t = 950ms (diff = 4.75 - 4 = 0.75): top LED 0 is partially lit (> 0 and < 0xFF)
+        val frame3 = renderer.frame(cfg, 950, 8)
+        val g = (frame3[0] shr 8) and 0xFF
+        assertTrue(g in 180..200)
+
+        // At t = 1500ms (t > speedMs): holds fully lit and does not loop back
+        val frame4 = renderer.frame(cfg, 1500, 8)
+        for (i in 0 until 8) {
+            assertEquals(0xFF00FF00.toInt(), frame4[i])
+        }
+    }
+
+    @Test
+    fun `charge drain renders downward from top LED 0 to bottom LED 4 across layers`() {
+        val renderer = com.hilight.core.Renderer()
+        val red = 0xFFFF1744.toInt()
+        val cfg = org.json.JSONObject()
+            .put("mode", "charge_drain")
+            .put("speedMs", 1000)
+            .put("color", red)
+
+        // Inverse drain layer:
+        // Drain layer 0: LED 0
+        // Drain layer 1: LEDs 1, 7
+        // Drain layer 2: LEDs 2, 6
+        // Drain layer 3: LEDs 3, 5
+        // Drain layer 4: LED 4
+
+        // At t = 0ms: all LEDs fully lit in red
+        val frame0 = renderer.frame(cfg, 0, 8)
+        for (i in 0 until 8) {
+            assertEquals(red, frame0[i])
+        }
+
+        // At t = 200ms (diff = 1.0 for drain layer 0): top LED 0 is dark (0xFF000000), rest remain lit
+        val frame1 = renderer.frame(cfg, 200, 8)
+        assertEquals(0xFF000000.toInt(), frame1[0])
+        assertEquals(red, frame1[1])
+        assertEquals(red, frame1[4])
+
+        // At t = 600ms (drainPos = 3.0): layers 0, 1, 2 fully drained (LEDs 0, 1, 7, 2, 6)
+        val frame2 = renderer.frame(cfg, 600, 8)
+        assertEquals(0xFF000000.toInt(), frame2[0])
+        assertEquals(0xFF000000.toInt(), frame2[1])
+        assertEquals(0xFF000000.toInt(), frame2[7])
+        assertEquals(0xFF000000.toInt(), frame2[2])
+        assertEquals(0xFF000000.toInt(), frame2[6])
+        assertEquals(red, frame2[3])
+        assertEquals(red, frame2[5])
+        assertEquals(red, frame2[4])
+
+        // At t = 1500ms (t > speedMs): completely drained to dark and holds dark
+        val frame3 = renderer.frame(cfg, 1500, 8)
+        for (i in 0 until 8) {
+            assertEquals(0xFF000000.toInt(), frame3[i])
+        }
     }
 }
+

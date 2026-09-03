@@ -40,6 +40,7 @@ final class AppOpsWatcher {
     private AppOpsManager.OnOpActiveChangedListener callback;
     private IBinder binder;
     private IBinder.DeathRecipient deathRecipient;
+    private final Set<PrivacyScheduler.Use> liveUses = new HashSet<>();
     private volatile State state = State.STOPPED;
 
     AppOpsWatcher(Listener listener) {
@@ -89,7 +90,7 @@ final class AppOpsWatcher {
             IBinder serviceBinder = serviceBinder();
             AppOpsManager appOps = createManager(serviceBinder);
             AppOpsManager.OnOpActiveChangedListener activeListener =
-                    (op, uid, packageName, active) -> requestRefresh();
+                    this::handleOpActiveChanged;
             IBinder.DeathRecipient died = this::requestReconnect;
             serviceBinder.linkToDeath(died, 0);
             appOps.startWatchingActive(OPS, command -> request(command), activeListener);
@@ -113,7 +114,21 @@ final class AppOpsWatcher {
         }
     }
 
-    /** Callbacks only invalidate the snapshot; they are not reference counts. */
+    private void handleOpActiveChanged(String op, int uid, String packageName, boolean active) {
+        PrivacyScheduler.Activity activity = activity(op);
+        if (activity == null || packageName == null) return;
+        synchronized (lock) {
+            PrivacyScheduler.Use use = new PrivacyScheduler.Use(activity, uid, packageName);
+            if (active) {
+                liveUses.add(use);
+            } else {
+                liveUses.remove(use);
+            }
+            listener.onSnapshot(Collections.unmodifiableSet(new HashSet<>(liveUses)));
+        }
+    }
+
+    /** Callbacks maintain live state; refresh seeds initial active operations if queryable. */
     private void refresh() {
         AppOpsManager appOps;
         synchronized (lock) {
@@ -121,34 +136,71 @@ final class AppOpsWatcher {
             appOps = manager;
         }
         try {
-            Method getPackages = AppOpsManager.class.getDeclaredMethod(
-                    "getPackagesForOps", String[].class);
+            int[] intOps = opCodes();
+            Method getPackages = AppOpsManager.class.getMethod(
+                    "getPackagesForOps", int[].class);
             getPackages.setAccessible(true);
-            Object raw = getPackages.invoke(appOps, (Object) OPS);
+            Object raw = getPackages.invoke(appOps, (Object) intOps);
             Set<PrivacyScheduler.Use> active = new HashSet<>();
             if (raw instanceof List<?>) {
                 for (Object packageOps : (List<?>) raw) readPackage(packageOps, active);
             }
-            listener.onSnapshot(Collections.unmodifiableSet(active));
+            synchronized (lock) {
+                liveUses.addAll(active);
+                listener.onSnapshot(Collections.unmodifiableSet(new HashSet<>(liveUses)));
+            }
         } catch (Throwable t) {
-            retry(t);
+            Log.w("initial appops query skipped (" + rootType(t) + "), live watcher active");
         }
     }
 
-    private static void readPackage(Object packageOps, Set<PrivacyScheduler.Use> out) throws Exception {
-        Class<?> type = packageOps.getClass();
-        String pkg = (String) invoke(type, packageOps, "getPackageName");
-        int uid = (Integer) invoke(type, packageOps, "getUid");
-        Object entries = invoke(type, packageOps, "getOps");
-        if (!(entries instanceof List<?>)) return;
-        for (Object entry : (List<?>) entries) {
-            Class<?> entryType = entry.getClass();
-            boolean running = (Boolean) invoke(entryType, entry, "isRunning");
-            if (!running) continue;
-            String op = (String) invoke(entryType, entry, "getOpStr");
-            PrivacyScheduler.Activity activity = activity(op);
-            if (activity != null) out.add(new PrivacyScheduler.Use(activity, uid, pkg));
+    private static int[] opCodes() {
+        int[] codes = new int[OPS.length];
+        for (int i = 0; i < OPS.length; i++) {
+            try {
+                Method m = AppOpsManager.class.getMethod("strOpToOp", String.class);
+                codes[i] = (Integer) m.invoke(null, OPS[i]);
+            } catch (Throwable t) {
+                codes[i] = AppOpsManager.OPSTR_RECORD_AUDIO.equals(OPS[i]) ? 27 : 26;
+            }
         }
+        return codes;
+    }
+
+    private static void readPackage(Object packageOps, Set<PrivacyScheduler.Use> out) {
+        try {
+            Class<?> type = packageOps.getClass();
+            String pkg = (String) invoke(type, packageOps, "getPackageName");
+            int uid = (Integer) invoke(type, packageOps, "getUid");
+            Object entries = invoke(type, packageOps, "getOps");
+            if (!(entries instanceof List<?>)) return;
+            for (Object entry : (List<?>) entries) {
+                Class<?> entryType = entry.getClass();
+                boolean running = false;
+                try {
+                    running = (Boolean) invoke(entryType, entry, "isRunning");
+                } catch (Throwable ignored) {
+                    try {
+                        running = (Boolean) invoke(entryType, entry, "isAnyOpRunning");
+                    } catch (Throwable ignored2) { }
+                }
+                if (!running) continue;
+                String op = null;
+                try {
+                    op = (String) invoke(entryType, entry, "getOpStr");
+                } catch (Throwable ignored) {
+                    try {
+                        int code = (Integer) invoke(entryType, entry, "getOp");
+                        Method opToStr = AppOpsManager.class.getMethod("opToPublicName", int.class);
+                        op = (String) opToStr.invoke(null, code);
+                    } catch (Throwable ignored2) { }
+                }
+                if (op != null) {
+                    PrivacyScheduler.Activity activity = activity(op);
+                    if (activity != null) out.add(new PrivacyScheduler.Use(activity, uid, pkg));
+                }
+            }
+        } catch (Throwable ignored) { }
     }
 
     private static Object invoke(Class<?> type, Object receiver, String name) throws Exception {
@@ -211,6 +263,7 @@ final class AppOpsWatcher {
         callback = null;
         binder = null;
         deathRecipient = null;
+        liveUses.clear();
     }
 
     private static void runCatchingStop(

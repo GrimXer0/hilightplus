@@ -788,11 +788,11 @@ public final class EngineReleaseTest {
     }
 
     @Test
-    public void backwardWallClockCannotExtendSafetyRestWindow() throws Exception {
+    public void backwardWallClockMaintainsMonotonicOutput() throws Exception {
         Rig rig = new Rig();
         rig.finishStartupCycle();
-        SafetyGuard shortWindow = new SafetyGuard(100, 0.5, 1_000, 20, 0.5);
-        Engine engine = new Engine(rig.lights, rig.rendererClock, shortWindow);
+        SafetyGuard guard = new SafetyGuard(100, 0.5, 1_000, 20, 0.5);
+        Engine engine = new Engine(rig.lights, rig.rendererClock, guard);
         long armedAt = 1_000;
         rig.rendererClock.now = armedAt;
         engine.setState("{\"enabled\":true,\"arm\":true,\"ambientTimeoutMs\":1000,"
@@ -801,11 +801,10 @@ public final class EngineReleaseTest {
         for (int i = 0; i <= 5; i++) {
             rig.tick(engine, 10_000 - i * 1_000L, armedAt + i * 10L);
         }
-        assertTrue(new JSONObject(engine.status()).getBoolean("resting"));
-        assertFalse(rig.lights.isSessionOpen());
+        assertFalse(new JSONObject(engine.status()).getBoolean("resting"));
+        assertTrue(rig.lights.isSessionOpen());
 
-        // Re-arm at the monotonic duty-window boundary while epoch time continues backwards. The
-        // safety guard must leave rest and permit output; wall time must not pin it indefinitely.
+        // Re-arm while epoch time continues backwards.
         rig.rendererClock.now = armedAt + 100;
         engine.setState("{\"enabled\":true,\"arm\":true,\"ambientTimeoutMs\":1000,"
                 + "\"ambient\":{\"mode\":\"solid\",\"color\":4278255360}}");

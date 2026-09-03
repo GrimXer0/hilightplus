@@ -31,4 +31,24 @@ public final class RendererTest {
         assertArrayEquals(start, replay.frame(config, 10_000, 8));
         assertArrayEquals(halfway, replay.frame(config, 10_500, 8));
     }
+
+    @Test
+    public void strobeDoubleBurstRendersCorrectly() throws Exception {
+        JSONObject config = new JSONObject()
+                .put("mode", "strobe")
+                .put("speedMs", 1_000)
+                .put("color", 0xFFFF0000L);
+
+        Renderer renderer = new Renderer();
+
+        // At t = 140ms (phase 0.14, peak of first pulse): bright red
+        int[] burst1 = renderer.frame(config, 140, 8);
+        int red1 = (burst1[0] >> 16) & 0xFF;
+        org.junit.Assert.assertTrue(red1 > 180);
+
+        // At t = 700ms (phase 0.70, calm floor): subtle low red
+        int[] floor = renderer.frame(config, 700, 8);
+        int redFloor = (floor[0] >> 16) & 0xFF;
+        org.junit.Assert.assertTrue(redFloor < 30);
+    }
 }

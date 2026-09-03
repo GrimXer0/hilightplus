@@ -52,7 +52,7 @@ object Bridge {
         ambientTimeoutMs: Int = Limits.AMBIENT_DEFAULT_MS,
         /** true only for deliberate user action; see Engine's arm handling */
         arm: Boolean = true,
-        /** scales every frame, ambient and alert alike — used by dimmed quiet hours */
+        /** scales every frame, ambient and alert alike */
         dim: Float = 1f,
         privacyRules: List<PrivacyRule> = emptyList(),
         privacyObserverEnabled: Boolean = false,

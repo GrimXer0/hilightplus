@@ -4,6 +4,20 @@ All notable changes to HiLight+ are documented here.
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-09-03
+
+- **Unified Presets Dashboard**: Replaced the previous multi-tab navigation with a clean, single-screen dashboard offering quick toggles for all major lighting features, presets, and safety guards.
+- **Smart Presets**:
+  - **Google Recorder**: Added a dedicated preset that breathes red while recording audio with Google Recorder.
+  - **Charging Alert**: Added a charging alert preset that illuminates the array with battery-percentage color when plugged into power.
+  - **Battery Saver Alert**: Added an alert preset that flashes when Battery Saver engages.
+  - **Alarm Alert**: Added an alert strobe preset for firing alarms.
+- **Bluetooth Device Rules**: Added device connection alerts for any or specific paired Bluetooth devices with custom color pickers.
+- **Enhanced Notification & Per-Contact Rules**: Simplified notification rules with inline app and contact pickers, preset color triggers, and conversation learning support.
+- **Face-Down Detection**: Integrated face-down sensor detection to intelligently restrict illumination only to when the phone is face-down on a surface.
+- **Iconography & Branding**: Updated launcher icons, adaptive monochrome icons, and Material 3 design system.
+- **Setup & Diagnostics**: Streamlined access configuration with root auto-detection, Shizuku integration, and privacy-safe LED diagnostics.
+
 ## [1.0.1] - 2026-08-31
 
 - **Rules Tab Reorganization**: Renamed the **Apps** tab to **Rules** and organized rules into separate, dedicated sections for App rules and Contact rules.

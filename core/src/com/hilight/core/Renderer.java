@@ -91,6 +91,74 @@ public final class Renderer {
                 break;
             }
 
+            case "charge_fill": {
+                // Fills upward from the bottom of the disc across the 5 horizontal layers:
+                // Layer 0 (bottom): LED 4
+                // Layer 1: LEDs 3, 5
+                // Layer 2 (middle): LEDs 2, 6
+                // Layer 3: LEDs 1, 7
+                // Layer 4 (top): LED 0
+                // Single progressive fill up to 100%, then holds fully filled for the remainder of duration.
+                double phase = clamp01(t / (double) speed);
+                double fillPos = phase * 5.0; // spans 0.0 to 5.0
+                int baseColor = palette[0];
+                for (int i = 0; i < n; i++) {
+                    int layer;
+                    switch (i) {
+                        case 4: layer = 0; break;
+                        case 3:
+                        case 5: layer = 1; break;
+                        case 2:
+                        case 6: layer = 2; break;
+                        case 1:
+                        case 7: layer = 3; break;
+                        case 0:
+                        default: layer = 4; break;
+                    }
+                    double diff = fillPos - layer;
+                    if (diff >= 1.0) {
+                        out[i] = baseColor;
+                    } else if (diff > 0.0) {
+                        out[i] = scale(baseColor, diff);
+                    } else {
+                        out[i] = 0xFF000000;
+                    }
+                }
+                break;
+            }
+
+            case "charge_drain": {
+                // Reverse of charge_fill: starts fully lit, drains downward from top LED 0 to bottom LED 4,
+                // then holds dark (0xFF000000) for the remainder of the duration.
+                double phase = clamp01(t / (double) speed);
+                double drainPos = phase * 5.0; // spans 0.0 to 5.0 (0=all lit, 5=all drained)
+                int baseColor = palette[0];
+                for (int i = 0; i < n; i++) {
+                    // Inverse layer: top LED 0 is first to drain (layer 0), bottom LED 4 is last (layer 4)
+                    int drainLayer;
+                    switch (i) {
+                        case 0: drainLayer = 0; break;
+                        case 1:
+                        case 7: drainLayer = 1; break;
+                        case 2:
+                        case 6: drainLayer = 2; break;
+                        case 3:
+                        case 5: drainLayer = 3; break;
+                        case 4:
+                        default: drainLayer = 4; break;
+                    }
+                    double diff = drainPos - drainLayer;
+                    if (diff >= 1.0) {
+                        out[i] = 0xFF000000;
+                    } else if (diff > 0.0) {
+                        out[i] = scale(baseColor, 1.0 - diff);
+                    } else {
+                        out[i] = baseColor;
+                    }
+                }
+                break;
+            }
+
             case "comet": {
                 double pos = (t % speed) / (double) speed * n;
                 for (int i = 0; i < n; i++) {
@@ -116,6 +184,26 @@ public final class Renderer {
                 for (int i = 0; i < n; i++) {
                     double h = (phase + (spread ? (double) i / n : 0)) * 360.0;
                     out[i] = hsv(h % 360, 1f, 1f);
+                }
+                break;
+            }
+
+            case "strobe": {
+                double phase = (t % speed) / (double) speed;
+                // Double gentle pulse with smooth decay:
+                // Pulse 1: peaks at phase 0.10, decays by 0.28
+                // Pulse 2: peaks at phase 0.38, decays by 0.56
+                // Rest of cycle (0.56 - 1.0) has a soft, calm floor
+                double k = 0.0;
+                if (phase >= 0.0 && phase < 0.28) {
+                    double p = phase / 0.28;
+                    k = Math.sin(Math.PI * p);
+                } else if (phase >= 0.28 && phase < 0.56) {
+                    double p = (phase - 0.28) / 0.28;
+                    k = Math.sin(Math.PI * p) * 0.85;
+                }
+                for (int i = 0; i < n; i++) {
+                    out[i] = scale(palette[i % palette.length], 0.05 + 0.70 * (k * k));
                 }
                 break;
             }

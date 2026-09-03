@@ -43,6 +43,9 @@ enum class Pattern(
         "rainbow", R.string.pattern_rainbow, cycleMeaningRes = R.string.cycle_rainbow,
         narrowLabelRes = R.string.pattern_rainbow_short,
     ),
+    STROBE("strobe", R.string.pattern_strobe, cycleMeaningRes = R.string.cycle_strobe),
+    CHARGE_FILL("charge_fill", R.string.pattern_charge_fill, cycleMeaningRes = R.string.cycle_charge_fill),
+    CHARGE_DRAIN("charge_drain", R.string.pattern_charge_drain, cycleMeaningRes = R.string.cycle_charge_drain),
     RANDOM("random", R.string.pattern_random, usesSpeed = false),
     CUSTOM("custom", R.string.pattern_custom, usesSpeed = false);
 
@@ -58,7 +61,7 @@ enum class Pattern(
 enum class Trigger { NOTIFICATION, FOREGROUND }
 
 enum class AlertSource(val key: String) {
-    NOTIFICATION("notification"), PREVIEW("preview"), FOREGROUND("foreground"), BLUETOOTH("bluetooth")
+    NOTIFICATION("notification"), PREVIEW("preview"), FOREGROUND("foreground"), BLUETOOTH("bluetooth"), ALARM("alarm"), BATTERY_SAVER("battery_saver")
 }
 
 enum class BluetoothEvent(val key: String, @StringRes val labelRes: Int, @StringRes val shortLabelRes: Int) {
@@ -363,10 +366,10 @@ data class BluetoothRule(
     val deviceName: String = "",
     val event: BluetoothEvent = BluetoothEvent.CONNECT,
     val enabled: Boolean = true,
-    val pattern: Pattern = Pattern.PULSE,
+    val pattern: Pattern = Pattern.WAVE,
     val randomColor: Boolean = false,
     val color: Int = 0xFF2979FF.toInt(),
-    val durationMs: Int = 8_000,
+    val durationMs: Int = 4_000,
     val speedMs: Int = 800,
     val brightness: Float = 1f,
     val onlyWhenScreenOff: Boolean = false,
@@ -401,6 +404,7 @@ data class BluetoothRule(
             deviceAddress = deviceAddress,
             deviceName = deviceName,
             event = event,
+            pattern = if (event == BluetoothEvent.CONNECT) Pattern.WAVE else Pattern.PULSE,
             color = when (event) {
                 BluetoothEvent.CONNECT -> 0xFF2979FF.toInt()     // Vivid blue
                 BluetoothEvent.DISCONNECT -> 0xFFFF9100.toInt()  // Amber
@@ -413,10 +417,10 @@ data class BluetoothRule(
             event = runCatching { BluetoothEvent.valueOf(o.optString("event", "CONNECT")) }
                 .getOrDefault(BluetoothEvent.CONNECT),
             enabled = o.optBoolean("enabled", true),
-            pattern = Pattern.of(o.optString("pattern", "pulse")),
+            pattern = Pattern.of(o.optString("pattern", "wave")),
             randomColor = o.optBoolean("randomColor", false),
             color = o.optLong("color", 0xFF2979FFL).toInt(),
-            durationMs = o.optInt("durationMs", 8_000).coerceIn(1_000, Limits.RULE_MAX_MS),
+            durationMs = o.optInt("durationMs", 4_000).coerceIn(1_000, Limits.RULE_MAX_MS),
             speedMs = o.optInt("speedMs", 800).coerceIn(100, 10_000),
             brightness = o.optDouble("brightness", 1.0).toFloat().coerceIn(0.05f, 1f),
             onlyWhenScreenOff = o.optBoolean("onlyWhenScreenOff", false),
@@ -442,7 +446,6 @@ data class Preset(val name: String, val ambient: Ambient) {
 
 /** Why the array is being held dark despite the master switch being on. */
 enum class Suppression(@StringRes val shortRes: Int) {
-    QUIET_HOURS(R.string.suppression_quiet_hours),
     LOW_BATTERY(R.string.suppression_low_battery),
     POWER_SAVER(R.string.suppression_power_saver),
     SCREEN_ON(R.string.suppression_screen_on),

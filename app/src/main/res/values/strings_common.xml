@@ -32,6 +32,9 @@
     <!-- Shown where a pattern name gets a third of a row: the Live tab's effect tiles and the
          per-LED fill buttons. Same word in English; Japanese needs a shorter one. -->
     <string name="pattern_rainbow_short">Rainbow</string>
+    <string name="pattern_strobe">Strobe</string>
+    <string name="pattern_charge_fill">Charge fill</string>
+    <string name="pattern_charge_drain">Charge drain</string>
     <string name="pattern_random">Random colours</string>
     <string name="pattern_custom">Per-LED custom</string>
 
@@ -43,9 +46,11 @@
     <string name="cycle_comet">One lap of the comet head, its tail trailing 3 LEDs.</string>
     <string name="cycle_wave">One wave travelling once across the array.</string>
     <string name="cycle_rainbow">One trip through every hue, back to the start.</string>
+    <string name="cycle_strobe">Rapid high-frequency double flashes to signal an alert or alarm.</string>
+    <string name="cycle_charge_fill">Light rising and filling up from the bottom of the array.</string>
+    <string name="cycle_charge_drain">Light draining downward from the top of the array.</string>
 
     <!-- Why the array is being held dark -->
-    <string name="suppression_quiet_hours">Quiet hours</string>
     <string name="suppression_low_battery">Low battery</string>
     <string name="suppression_power_saver">Battery Saver</string>
     <string name="suppression_screen_on">Screen-off only</string>

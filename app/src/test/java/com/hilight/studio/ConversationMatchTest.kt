@@ -674,4 +674,16 @@ class ConversationMatchTest {
         val bobOnDiscord = notif(pkg = DISCORD, sender = "Bob", title = "Bob", isMessagingStyle = false)
         assertEquals(discordApp.id, ConversationMatch.resolve(rules, bobOnDiscord)?.id)
     }
+
+    @Test
+    fun `alarm notification sets isAlarm property and can be resolved`() {
+        val alarmInfo = MessageInfo(
+            pkg = "com.google.android.deskclock",
+            isAlarm = true,
+            title = "Alarm",
+            text = "Wake up",
+        )
+        assertTrue(alarmInfo.isAlarm)
+        assertEquals("com.google.android.deskclock", alarmInfo.pkg)
+    }
 }

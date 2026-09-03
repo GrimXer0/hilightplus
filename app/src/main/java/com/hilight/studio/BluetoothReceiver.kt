@@ -1,5 +1,6 @@
 package com.hilight.studio
 
+import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,9 +16,16 @@ class BluetoothReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         if (intent == null) return
+        val isAdapterOff = if (intent.action == BluetoothAdapter.ACTION_STATE_CHANGED) {
+            val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+            state == BluetoothAdapter.STATE_TURNING_OFF || state == BluetoothAdapter.STATE_OFF
+        } else false
+
         val event = when (intent.action) {
             BluetoothDevice.ACTION_ACL_CONNECTED -> BluetoothEvent.CONNECT
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> BluetoothEvent.DISCONNECT
+            BluetoothDevice.ACTION_ACL_DISCONNECTED,
+            BluetoothDevice.ACTION_ACL_DISCONNECT_REQUESTED -> BluetoothEvent.DISCONNECT
+            BluetoothAdapter.ACTION_STATE_CHANGED -> if (isAdapterOff) BluetoothEvent.DISCONNECT else return
             else -> return
         }
 
@@ -28,10 +36,10 @@ class BluetoothReceiver : BroadcastReceiver() {
             intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
         }
 
-        if (device == null) return
+        if (device == null && !isAdapterOff) return
 
-        val address = device.address ?: ""
-        val name = getDeviceNameSafely(context, device)
+        val address = device?.address ?: ""
+        val name = if (device != null) getDeviceNameSafely(context, device) else ""
 
         Log.d(TAG, "Bluetooth event: ${event.name}, address=$address, name=$name")
         Store.get(context).onBluetoothEvent(address, name, event)

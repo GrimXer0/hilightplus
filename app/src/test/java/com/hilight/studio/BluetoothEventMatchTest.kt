@@ -1,7 +1,9 @@
 package com.hilight.studio
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BluetoothEventMatchTest {
@@ -82,5 +84,33 @@ class BluetoothEventMatchTest {
         val rules = listOf(disabledSpecific, enabledGeneric)
         val matched = findRule(rules, "AA:BB:CC:DD:EE:FF", BluetoothEvent.CONNECT)
         assertEquals(enabledGeneric, matched)
+    }
+
+    private fun shouldAbortConnectAlert(
+        activeDeviceAddress: String?,
+        disconnectAddress: String,
+    ): Boolean {
+        return activeDeviceAddress.isNullOrEmpty() ||
+            activeDeviceAddress == BluetoothRule.ANY_DEVICE ||
+            disconnectAddress.isEmpty() ||
+            activeDeviceAddress.equals(disconnectAddress, ignoreCase = true)
+    }
+
+    @Test
+    fun `disconnect aborts when active alert matches device address`() {
+        assertTrue(shouldAbortConnectAlert("AA:BB:CC:DD:EE:FF", "aa:bb:cc:dd:ee:ff"))
+        assertFalse(shouldAbortConnectAlert("AA:BB:CC:DD:EE:FF", "11:22:33:44:55:66"))
+    }
+
+    @Test
+    fun `disconnect aborts wildcard active alert on any device disconnection`() {
+        assertTrue(shouldAbortConnectAlert(BluetoothRule.ANY_DEVICE, "11:22:33:44:55:66"))
+        assertTrue(shouldAbortConnectAlert(null, "11:22:33:44:55:66"))
+    }
+
+    @Test
+    fun `global bluetooth off aborts any active connect alert`() {
+        assertTrue(shouldAbortConnectAlert("AA:BB:CC:DD:EE:FF", ""))
+        assertTrue(shouldAbortConnectAlert(BluetoothRule.ANY_DEVICE, ""))
     }
 }

@@ -664,9 +664,12 @@ public final class Engine {
             case "blink":
             case "pulse":
             case "chase":
+            case "charge_fill":
+            case "charge_drain":
             case "comet":
             case "wave":
             case "rainbow":
+            case "strobe":
             case "random":
                 return true;
             case "custom":

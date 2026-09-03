@@ -77,4 +77,80 @@ class FaceDownDetectorTest {
         assertFalse(isFaceDownWatchdogStale(0, 0, 20_000))
         assertFalse(isFaceDownWatchdogStale(20_000, 0, 19_999))
     }
+
+    @Test
+    fun `face down orientation with proximity far settles as not face down`() {
+        val detector = FaceDownDetector()
+        detector.updateProximity(false, 1_000)
+
+        assertEquals(FaceDownState.CHECKING, detector.updateGravity(0f, 0f, -9.81f, 1_000))
+        assertEquals(FaceDownState.CHECKING, detector.updateGravity(0f, 0f, -9.81f, 1_399))
+        assertEquals(FaceDownState.NOT_FACE_DOWN, detector.updateGravity(0f, 0f, -9.81f, 1_400))
+    }
+
+    @Test
+    fun `face down orientation with proximity near settles as face down`() {
+        val detector = FaceDownDetector()
+        detector.updateProximity(true, 1_000)
+
+        assertEquals(FaceDownState.CHECKING, detector.updateGravity(0f, 0f, -9.81f, 1_000))
+        assertEquals(FaceDownState.CHECKING, detector.updateGravity(0f, 0f, -9.81f, 1_399))
+        assertEquals(FaceDownState.FACE_DOWN, detector.updateGravity(0f, 0f, -9.81f, 1_400))
+    }
+
+    @Test
+    fun `face up orientation with proximity near settles as not face down`() {
+        val detector = FaceDownDetector()
+        detector.updateProximity(true, 1_000)
+
+        assertEquals(FaceDownState.CHECKING, detector.updateGravity(0f, 0f, 9.81f, 1_000))
+        assertEquals(FaceDownState.NOT_FACE_DOWN, detector.updateGravity(0f, 0f, 9.81f, 1_400))
+    }
+
+    @Test
+    fun `proximity changing to far revokes face down after settling`() {
+        val detector = FaceDownDetector()
+        detector.updateProximity(true, 1_000)
+        detector.updateGravity(0f, 0f, -9.81f, 1_000)
+        assertEquals(FaceDownState.FACE_DOWN, detector.updateGravity(0f, 0f, -9.81f, 1_400))
+
+        // Phone lifted off the surface: proximity changes to far
+        assertEquals(FaceDownState.FACE_DOWN, detector.updateProximity(false, 2_000))
+        assertEquals(FaceDownState.FACE_DOWN, detector.updateGravity(0f, 0f, -9.81f, 2_399))
+        assertEquals(FaceDownState.NOT_FACE_DOWN, detector.updateGravity(0f, 0f, -9.81f, 2_400))
+    }
+
+    @Test
+    fun `absence of proximity sample prevents face down`() {
+        val detector = FaceDownDetector()
+
+        // Gravity received before any proximity event arrives
+        assertEquals(FaceDownState.CHECKING, detector.updateGravity(0f, 0f, -9.81f, 1_000))
+        assertEquals(FaceDownState.CHECKING, detector.updateGravity(0f, 0f, -9.81f, 1_399))
+        assertEquals(FaceDownState.NOT_FACE_DOWN, detector.updateGravity(0f, 0f, -9.81f, 1_400))
+    }
+
+    @Test
+    fun `isProximityNear behaves correctly for binary and continuous sensors`() {
+        // Binary sensor reporting 0.0 for near and 5.0 for far
+        assertTrue(isProximityNear(0.0f, 5.0f))
+        assertFalse(isProximityNear(5.0f, 5.0f))
+
+        // Binary sensor with maxRange 1.0
+        assertTrue(isProximityNear(0.0f, 1.0f))
+        assertFalse(isProximityNear(1.0f, 1.0f))
+
+        // Continuous sensor with maxRange 10.0 (near threshold 5.0 cm)
+        assertTrue(isProximityNear(0.0f, 10.0f))
+        assertTrue(isProximityNear(3.0f, 10.0f))
+        assertFalse(isProximityNear(5.0f, 10.0f))
+        assertFalse(isProximityNear(8.0f, 10.0f))
+
+        // Degenerate and invalid values
+        assertFalse(isProximityNear(-1.0f, 5.0f))
+        assertFalse(isProximityNear(Float.NaN, 5.0f))
+        assertFalse(isProximityNear(Float.POSITIVE_INFINITY, 5.0f))
+        assertTrue(isProximityNear(0.0f, 0.0f))
+        assertFalse(isProximityNear(1.0f, 0.0f))
+    }
 }

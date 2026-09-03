@@ -91,6 +91,8 @@ data class MessageInfo(
      */
     val isOngoing: Boolean = false,
     val isMessagingStyle: Boolean = false,
+    /** Whether this notification represents a system alarm */
+    val isAlarm: Boolean = false,
     /** timestamp of the newest message, so a re-post with nothing new can be ignored */
     val messageStampMs: Long = 0L,
     val postTimeMs: Long = 0L,

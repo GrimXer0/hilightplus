@@ -46,8 +46,6 @@
 
     <!-- Why the array is dark while the switch is on. These are the full explanations; the two-word
          forms the tile shows are suppression_* in strings_common.xml. -->
-    <!-- "Quiet hours: the array stays dark until your window ends." -->
-    <string name="live_suppressed_quiet_hours">サイレント時間です。設定した時間帯が終わるまで LED アレイは消灯したままです。</string>
     <!-- "Battery is low, so the array is paused. Charging resumes it." -->
     <string name="live_suppressed_low_battery">電池残量が少ないため、LED アレイを一時停止しています。充電すると再開します。</string>
     <!-- "Battery Saver is on, so the array is paused." -->

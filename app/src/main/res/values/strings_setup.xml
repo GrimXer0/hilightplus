@@ -17,14 +17,14 @@
     <string name="setup_auto_off_title">Auto-off</string>
     <string name="setup_auto_off_body">The always-on look switches itself off after this. App rules still work.</string>
     <string name="setup_auto_off_protection">Hardware protection is always on: brightness eases down after 10s of unbroken light, and the array rests if it has been lit for more than half of the last 10 minutes.</string>
-    <string name="setup_safeties_toggle">Auto-off and safety limits</string>
-    <string name="setup_safeties_disabled_pill">Safeties off</string>
-    <string name="setup_safeties_disabled_body">Auto-off and hardware protections are turned off. The array may stay lit indefinitely without duty-cycle limits or brightness tapering.</string>
-    <string name="setup_disable_safeties_warn_title">Turn off auto-off &amp; safeties?</string>
-    <string name="setup_disable_safeties_warn_body">Disabling safety protections allows continuous illumination. This removes auto-off timers, duty-cycle rests, and thermal brightness tapering. It can significantly increase battery drain and causes sustained wear on the LEDs.</string>
-    <string name="setup_disable_safeties_confirm_title">Disable all protections?</string>
+    <string name="setup_safeties_toggle">Auto-off and safeguards</string>
+    <string name="setup_safeties_disabled_pill">Safeguards off</string>
+    <string name="setup_safeties_disabled_body">Auto-off and hardware safeguards are turned off. The array may stay lit indefinitely without duty-cycle limits or brightness tapering.</string>
+    <string name="setup_disable_safeties_warn_title">Turn off auto-off &amp; safeguards?</string>
+    <string name="setup_disable_safeties_warn_body">Disabling safeguards allows continuous illumination. This removes auto-off timers, duty-cycle rests, and thermal brightness tapering. It can significantly increase battery drain and causes sustained wear on the LEDs.</string>
+    <string name="setup_disable_safeties_confirm_title">Disable all safeguards?</string>
     <string name="setup_disable_safeties_confirm_body">Are you sure? The LED array will no longer shut off automatically and will bypass all duty-cycle safeguards until you re-enable this switch.</string>
-    <string name="setup_disable_safeties_action">Turn off safeties</string>
+    <string name="setup_disable_safeties_action">Turn off safeguards</string>
     <string name="setup_stay_on_for">Stay on for</string>
 
     <!-- The two-step warning shown before the array may stay lit for minutes at a time. The first
@@ -35,16 +35,10 @@
     <string name="setup_warn_long_confirm_title">Are you sure?</string>
     <string name="setup_warn_long_confirm_body">Up to 5 minutes of continuous illumination will cost battery, and animations freeze lit if the phone sleeps. You can turn this back down at any time.</string>
 
-    <!-- When to stay dark. The "Quiet hours" toggle reuses suppression_quiet_hours, which is the
-         same words said of the same thing. -->
+    <!-- When to stay dark. -->
     <string name="setup_dark_title">When to stay dark</string>
     <string name="setup_screen_off_only">Only while the screen is off</string>
     <string name="setup_face_down_only">Only while the phone is face down</string>
-    <!-- Both take a 24-hour clock time, which is formatted in code because it carries no words. -->
-    <string name="setup_quiet_from">From %1$s</string>
-    <string name="setup_quiet_until">Until %1$s</string>
-    <string name="setup_quiet_dim">Dim instead of dark</string>
-    <string name="setup_dim_to">Dim to</string>
     <string name="setup_respect_dnd">Respect Do Not Disturb</string>
     <string name="setup_pause_saver">Pause in Battery Saver</string>
     <string name="setup_pause_low_battery">Pause on low battery</string>
@@ -126,19 +120,6 @@
     <string name="setup_state_optional">optional</string>
     <string name="setup_usage_body">Only for \"while open\" rules.</string>
     <string name="setup_open_usage_access">Open usage access</string>
-
-    <!-- Manual GitHub update check -->
-    <string name="setup_updates_title">Updates</string>
-    <string name="setup_updates_installed">Installed %1$s</string>
-    <string name="setup_updates_body">Check GitHub for a newer experimental release.</string>
-    <string name="setup_updates_check">Check for updates</string>
-    <string name="setup_updates_checking">Checking GitHub…</string>
-    <string name="setup_updates_available">Version %1$s is available.</string>
-    <string name="setup_updates_view_release">View release</string>
-    <string name="setup_updates_check_again">Check again</string>
-    <string name="setup_updates_current">You are up to date.</string>
-    <string name="setup_updates_none">No published releases were found.</string>
-    <string name="setup_updates_failed">Could not check for updates. Check your connection and try again.</string>
 
     <!-- The self test posts a real notification from this app, so the channel name is seen in the
          system's own notification settings as well. -->

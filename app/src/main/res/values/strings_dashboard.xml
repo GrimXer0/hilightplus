@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_title">Presets</string>
+    <string name="dashboard_master_title">HiLight array</string>
+    <string name="dashboard_recorder_title">Google Recorder</string>
+    <string name="dashboard_recorder_subtitle">Breathes red while recording audio</string>
+    <string name="dashboard_face_down_title">Only when face down</string>
+    <string name="dashboard_face_down_subtitle">Alerts only light up when phone is resting face down</string>
+    <string name="dashboard_ambient_title">Always-on ambient light</string>
+    <string name="dashboard_ambient_subtitle">Continuous glow while idle</string>
+    <string name="dashboard_charging_title">Charging alert</string>
+    <string name="dashboard_charging_subtitle">Lights up when connected to charger</string>
+    <string name="dashboard_battery_saver_alert_title">Battery Saver alert</string>
+    <string name="dashboard_battery_saver_alert_subtitle">Drains red when Battery Saver turns on</string>
+    <string name="dashboard_alarm_title">Alarm alert</string>
+    <string name="dashboard_alarm_subtitle">Strobe flashes when an alarm goes off</string>
+    <string name="dashboard_battery_saver_title">Pause in battery saver</string>
+    <string name="dashboard_battery_saver_subtitle">Saves power when battery is low</string>
+    <string name="dashboard_bluetooth_title">Bluetooth devices</string>
+    <string name="dashboard_bluetooth_subtitle">Alerts on device connect</string>
+    <string name="dashboard_bluetooth_any">Any Bluetooth device</string>
+    <string name="dashboard_bluetooth_add">Add device</string>
+    <string name="dashboard_bluetooth_choose">Choose a paired device</string>
+    <string name="dashboard_bluetooth_no_devices">No paired Bluetooth devices found</string>
+    <string name="dashboard_bluetooth_open_settings">Open Bluetooth settings</string>
+    <string name="dashboard_notifications_title">Notifications</string>
+    <string name="dashboard_notifications_subtitle">Alert colors for apps and contacts</string>
+    <string name="dashboard_notifications_all">All other notifications</string>
+    <string name="dashboard_notifications_add_app">Add app</string>
+    <string name="dashboard_notifications_add_contact">Add contact</string>
+    <string name="dashboard_choose_color">Choose color</string>
+    <string name="dashboard_settings_content_desc">Settings and access</string>
+    <string name="dashboard_back_content_desc">Back to presets</string>
+    <string name="dashboard_search_apps">Search installed apps…</string>
+    <string name="dashboard_battery_title">Battery &amp; charging</string>
+    <string name="dashboard_privacy_title">Recording</string>
+    <string name="dashboard_contact_prefix">Contact: </string>
+    <string name="dashboard_notif_permission_title">Notification access needed</string>
+    <string name="dashboard_notif_permission_body">HiLight needs Notification Access to detect incoming notifications from your apps and contacts and light up the LEDs.</string>
+    <string name="dashboard_notif_permission_action">Open settings</string>
+    <string name="dashboard_permission_cancel">Cancel</string>
+</resources>

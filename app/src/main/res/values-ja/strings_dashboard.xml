@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dashboard_title">プリセット</string>
+    <string name="dashboard_master_title">HiLightアレイ</string>
+    <string name="dashboard_recorder_title">Google レコーダー</string>
+    <string name="dashboard_recorder_subtitle">録音中に赤くゆっくり点滅します</string>
+    <string name="dashboard_face_down_title">画面を下に置いたときのみ</string>
+    <string name="dashboard_face_down_subtitle">スマートフォンが伏せて置かれている時のみ点灯します</string>
+    <string name="dashboard_ambient_title">常時点灯アンビエントライト</string>
+    <string name="dashboard_ambient_subtitle">アイドル状態での穏やかな点灯</string>
+    <string name="dashboard_charging_title">充電中アラート</string>
+    <string name="dashboard_charging_subtitle">充電器に接続された時に点灯します</string>
+    <string name="dashboard_battery_saver_alert_title">バッテリーセーバー通知</string>
+    <string name="dashboard_battery_saver_alert_subtitle">バッテリーセーバー有効時に赤くドレイン点灯します</string>
+    <string name="dashboard_alarm_title">アラーム通知</string>
+    <string name="dashboard_alarm_subtitle">アラーム鳴動時にストロボ点滅します</string>
+    <string name="dashboard_battery_saver_title">バッテリーセーバー時に一時停止</string>
+    <string name="dashboard_battery_saver_subtitle">残量が少ない場合に電力を節約します</string>
+    <string name="dashboard_bluetooth_title">Bluetooth機器</string>
+    <string name="dashboard_bluetooth_subtitle">機器接続時に通知します</string>
+    <string name="dashboard_bluetooth_any">すべてのBluetooth機器</string>
+    <string name="dashboard_bluetooth_add">機器を追加</string>
+    <string name="dashboard_bluetooth_choose">ペア設定済みの機器を選択</string>
+    <string name="dashboard_bluetooth_no_devices">ペア設定されたBluetooth機器がありません</string>
+    <string name="dashboard_bluetooth_open_settings">Bluetooth設定を開く</string>
+    <string name="dashboard_notifications_title">通知</string>
+    <string name="dashboard_notifications_subtitle">アプリや連絡先ごとの発光カラー</string>
+    <string name="dashboard_notifications_all">その他のすべての通知</string>
+    <string name="dashboard_notifications_add_app">アプリを追加</string>
+    <string name="dashboard_notifications_add_contact">連絡先を追加</string>
+    <string name="dashboard_choose_color">色を選択</string>
+    <string name="dashboard_settings_content_desc">設定とアクセス</string>
+    <string name="dashboard_back_content_desc">プリセットに戻る</string>
+    <string name="dashboard_search_apps">インストール済みアプリを検索…</string>
+    <string name="dashboard_battery_title">バッテリーと充電</string>
+    <string name="dashboard_privacy_title">録音</string>
+    <string name="dashboard_contact_prefix">連絡先: </string>
+    <string name="dashboard_notif_permission_title">通知へのアクセスが必要です</string>
+    <string name="dashboard_notif_permission_body">アプリや連絡先からの通知を検知してLEDを点灯させるには、HiLightに「通知へのアクセス」を許可する必要があります。</string>
+    <string name="dashboard_notif_permission_action">設定を開く</string>
+    <string name="dashboard_permission_cancel">キャンセル</string>
+</resources>

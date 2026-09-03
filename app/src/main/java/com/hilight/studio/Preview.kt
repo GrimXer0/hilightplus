@@ -49,6 +49,48 @@ object Renderer {
                 for (i in 0 until n) out[i] = if (i == head) base else 0xFF000000.toInt()
             }
 
+            Pattern.CHARGE_FILL -> {
+                // Fills upward from bottom LED 4 to top LED 0 across 5 layers (single fill, holds full)
+                val phase = (t / speed.toDouble()).coerceIn(0.0, 1.0)
+                val fillPos = phase * 5.0
+                for (i in 0 until n) {
+                    val layer = when (i) {
+                        4 -> 0
+                        3, 5 -> 1
+                        2, 6 -> 2
+                        1, 7 -> 3
+                        else -> 4
+                    }
+                    val diff = fillPos - layer
+                    out[i] = when {
+                        diff >= 1.0 -> base
+                        diff > 0.0 -> scale(base, diff)
+                        else -> 0xFF000000.toInt()
+                    }
+                }
+            }
+
+            Pattern.CHARGE_DRAIN -> {
+                // Reverse of CHARGE_FILL: drains downward from top LED 0 to bottom LED 4 across 5 layers
+                val phase = (t / speed.toDouble()).coerceIn(0.0, 1.0)
+                val drainPos = phase * 5.0
+                for (i in 0 until n) {
+                    val drainLayer = when (i) {
+                        0 -> 0
+                        1, 7 -> 1
+                        2, 6 -> 2
+                        3, 5 -> 3
+                        else -> 4
+                    }
+                    val diff = drainPos - drainLayer
+                    out[i] = when {
+                        diff >= 1.0 -> 0xFF000000.toInt()
+                        diff > 0.0 -> scale(base, 1.0 - diff)
+                        else -> base
+                    }
+                }
+            }
+
             Pattern.COMET -> {
                 val pos = (t % speed) / speed.toDouble() * n
                 for (i in 0 until n) {
@@ -71,6 +113,21 @@ object Renderer {
                 for (i in 0 until n) {
                     val h = (phase + if (cfg.rainbowSpread) i.toDouble() / n else 0.0) * 360.0
                     out[i] = hsv((h % 360).toFloat())
+                }
+            }
+
+            Pattern.STROBE -> {
+                val phase = (t % speed) / speed.toDouble()
+                var k = 0.0
+                if (phase in 0.0..<0.28) {
+                    val p = phase / 0.28
+                    k = sin(PI * p)
+                } else if (phase in 0.28..<0.56) {
+                    val p = (phase - 0.28) / 0.28
+                    k = sin(PI * p) * 0.85
+                }
+                for (i in 0 until n) {
+                    out[i] = scale(base, 0.05 + 0.70 * (k * k))
                 }
             }
 

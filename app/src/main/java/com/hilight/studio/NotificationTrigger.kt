@@ -63,6 +63,25 @@ class NotificationTrigger : NotificationListenerService() {
         store.noteConversation(info)
 
         if (info.isGroupSummary) return                 // the app's own "3 new messages" wrapper
+
+        // An alarm notification represents an urgent event. Alarms are typically ongoing foreground
+        // notifications, so we process them before the ongoing check.
+        if (info.isAlarm && store.alarmAlert.value) {
+            val exactRule = store.rules.value.firstOrNull {
+                it.enabled && it.trigger == Trigger.NOTIFICATION && it.pkg == info.pkg && !it.isCatchAll
+            }
+            if (exactRule == null) {
+                // Alarms are permitted even during DND alarms mode; only suppress if DND is set to NONE
+                if (store.respectDnd.value && currentInterruptionFilter == INTERRUPTION_FILTER_NONE) {
+                    Log.i(TAG, "alarm matched ${info.pkg} but suppressed by total DND silence")
+                    return
+                }
+                Log.i(TAG, "alarm alert for ${info.pkg} triggering STROBE pattern")
+                store.fireAlarmAlert()
+                return
+            }
+        }
+
         if (info.isOngoing) return                      // media/progress notifications repeat a lot
         if (!isNewMessage(info)) {
             // The stamps go in the line because they are the only way to tell a genuine duplicate
@@ -123,8 +142,11 @@ class NotificationTrigger : NotificationListenerService() {
      */
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         runCatching {
-            val key = NotificationPeek.read(sbn).notifKey
-            if (key.isNotEmpty()) synchronized(handled) { handled.remove(key) }
+            val info = NotificationPeek.read(sbn)
+            if (info.notifKey.isNotEmpty()) synchronized(handled) { handled.remove(info.notifKey) }
+            if (info.isAlarm) {
+                store.cancelAlert(force = true)
+            }
         }.onFailure { Log.w(TAG, "could not handle removal", it) }
     }
 

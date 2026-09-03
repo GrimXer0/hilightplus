@@ -28,6 +28,12 @@ object NotificationPeek {
 
     private const val TAG = "HiLightPeek"
 
+    private val CLOCK_PACKAGES = setOf(
+        "com.google.android.deskclock",
+        "com.android.deskclock",
+        "com.sec.android.app.clockpackage",
+    )
+
     /**
      * Everything the matcher needs from [sbn], and never an exception.
      *
@@ -97,6 +103,30 @@ object NotificationPeek {
             ?: readLegacyMessages(extras)
             ?: readFallbackChat(title, text, extras)
 
+        // Google Clock posts an "Upcoming alarm" notification (channelId = "upcoming_alarm_channel"
+        // or title/tag containing upcoming/dismiss/snooze) minutes before the actual alarm rings.
+        // We only want to trigger when the alarm is actively FIRING, which uses FLAG_INSISTENT,
+        // fullScreenIntent, high priority/importance, or specific firing channels/tags.
+        val channelId = runCatching { n.channelId }.getOrNull().orEmpty()
+        val isUpcoming = channelId.contains("upcoming", ignoreCase = true) ||
+            title?.contains("upcoming", ignoreCase = true) == true
+
+        val isFiringAlarm = !isUpcoming && runCatching {
+            val isInsistent = (n.flags and Notification.FLAG_INSISTENT != 0)
+            val hasFullScreen = n.fullScreenIntent != null
+            val isAlarmCategory = Notification.CATEGORY_ALARM.equals(n.category, ignoreCase = true)
+            val isFiringChannel = channelId.contains("firing", ignoreCase = true) ||
+                channelId.contains("alarm_channel", ignoreCase = true) ||
+                channelId.equals("alarm", ignoreCase = true)
+
+            // When DeskClock rings, it has FLAG_INSISTENT or fullScreenIntent or firing channel
+            if (bare.pkg in CLOCK_PACKAGES) {
+                isInsistent || hasFullScreen || isFiringChannel
+            } else {
+                isAlarmCategory && (isInsistent || hasFullScreen)
+            }
+        }.getOrDefault(false)
+
         return bare.copy(
             shortcutId = shortcutId,
             sender = chat?.sender,
@@ -106,6 +136,7 @@ object NotificationPeek {
             isGroupSummary = isSummary,
             isOngoing = ongoing,
             isMessagingStyle = style != null,
+            isAlarm = isFiringAlarm,
             messageStampMs = chat?.stampMs ?: 0L,
         )
     }

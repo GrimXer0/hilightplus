@@ -15,9 +15,6 @@ data class GuardState(
     val screenOn: Boolean = false,
     val faceDownOnly: Boolean = false,
     val faceDown: Boolean = false,
-    val quietEnabled: Boolean = false,
-    val quietDim: Boolean = false,
-    val inQuietWindow: Boolean = false,
     val saverGuard: Boolean = true,
     val powerSaveMode: Boolean = false,
     val batteryGuard: Boolean = true,
@@ -40,31 +37,39 @@ data class GuardState(
      * as long as the screen was on, and left each rule's own screen-off checkbox — the control that
      * actually means "only flash when I can't see the screen" — with nothing to do.
      *
-     * Quiet hours and the two battery rules do still hold: being dark at 3am, or on a nearly flat
-     * phone, is the entire point of them.
+     * The two battery rules do still hold: being dark on a nearly flat phone is the entire point
+     * of them.
      */
     fun alertSuppression(): Suppression? {
         if (faceDownOnly && !faceDown) return Suppression.NOT_FACE_DOWN
-        // a dimmed quiet window is not a suppression: it still lights, just far lower
-        if (quietEnabled && !quietDim && inQuietWindow) return Suppression.QUIET_HOURS
-        // Battery Saver is a direct request to stop spending power on extras, so it outranks the
-        // level threshold and holds even on the charger.
-        if (safetiesEnabled && saverGuard && powerSaveMode) return Suppression.POWER_SAVER
-        // strictly below, to match the "Pause below N%" label on the slider
-        if (safetiesEnabled && batteryGuard && batteryPct < batteryMinPct) return Suppression.LOW_BATTERY
+        if (saverGuard && powerSaveMode) return Suppression.POWER_SAVER
+        return null
+    }
+
+    /**
+     * Why continuous privacy indicators (e.g. Google Recorder recording) must not fire right now.
+     * Gated by face-down orientation when faceDownOnly is enabled, as well as battery/saver safeguards.
+     */
+    fun privacySuppression(): Suppression? {
+        if (faceDownOnly && !faceDown) return Suppression.NOT_FACE_DOWN
+        if (saverGuard && powerSaveMode) return Suppression.POWER_SAVER
         return null
     }
 }
 
-/** Manual finite previews bypass only the face-down gate; every power/safety guard still applies. */
+/**
+ * Manual finite previews bypass only the face-down gate.
+ * Battery Saver alert bypasses the power-saver guard so it can announce the transition before pausing.
+ * Every other power/safety guard still applies.
+ */
 internal fun GuardState.outputSuppression(
     hasTransientAlert: Boolean,
     activeAlertSource: AlertSource?,
 ): Suppression? {
-    val effective = if (activeAlertSource == AlertSource.PREVIEW) {
-        copy(faceDownOnly = false)
-    } else {
-        this
+    val effective = when (activeAlertSource) {
+        AlertSource.PREVIEW -> copy(faceDownOnly = false)
+        AlertSource.BATTERY_SAVER -> copy(powerSaveMode = false)
+        else -> this
     }
     return if (hasTransientAlert) effective.alertSuppression() else effective.suppression()
 }

@@ -138,18 +138,9 @@ fun SetupScreen(store: Store) {
     val shizukuState by store.shizuku.state.collectAsStateWithLifecycle()
     val rootState by store.root.state.collectAsStateWithLifecycle()
     val priority by store.priority.collectAsStateWithLifecycle()
-    val timeoutMs by store.ambientTimeoutMs.collectAsStateWithLifecycle()
-    val quietEnabled by store.quietEnabled.collectAsStateWithLifecycle()
-    val quietStart by store.quietStart.collectAsStateWithLifecycle()
-    val quietEnd by store.quietEnd.collectAsStateWithLifecycle()
-    val batteryGuard by store.batteryGuard.collectAsStateWithLifecycle()
-    val batteryMinPct by store.batteryMinPct.collectAsStateWithLifecycle()
     val saverGuard by store.saverGuard.collectAsStateWithLifecycle()
-    val safetiesEnabled by store.safetiesEnabled.collectAsStateWithLifecycle()
     val suppression by store.suppression.collectAsStateWithLifecycle()
     val respectDnd by store.respectDnd.collectAsStateWithLifecycle()
-    val quietDim by store.quietDim.collectAsStateWithLifecycle()
-    val quietDimPct by store.quietDimPct.collectAsStateWithLifecycle()
     val screenOffOnly by store.screenOffOnly.collectAsStateWithLifecycle()
     val faceDownOnly by store.faceDownOnly.collectAsStateWithLifecycle()
     val faceDownNoticeAccepted by store.faceDownNoticeAccepted.collectAsStateWithLifecycle()
@@ -157,75 +148,18 @@ fun SetupScreen(store: Store) {
     val faceDownSensorAvailable = remember(ctx) { ForegroundWatcher.hasFaceDownSensor(ctx) }
 
     var notifAccess by remember { mutableStateOf(hasNotificationAccess(ctx)) }
-    var usageAccess by remember { mutableStateOf(ForegroundWatcher.hasUsageAccess(ctx)) }
     var inspecting by remember { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf(false) }
-    var checkingForUpdates by remember { mutableStateOf(false) }
-    var updateResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
     var selfTestCountdown by remember { mutableIntStateOf(0) }
     var confirmingFaceDown by remember { mutableStateOf(false) }
-    var confirmingDisableSafeties by remember { mutableStateOf(false) }
     val updateScope = rememberCoroutineScope()
     val conversations by store.conversations.collectAsStateWithLifecycle()
-
-    val checkForUpdates: () -> Unit = {
-        checkingForUpdates = true
-        updateScope.launch {
-            updateResult = withContext(Dispatchers.IO) {
-                GitHubUpdateChecker.check(BuildConfig.VERSION_NAME)
-            }
-            checkingForUpdates = false
-        }
-    }
 
     LaunchedEffect(Unit) {
         while (true) {
             notifAccess = hasNotificationAccess(ctx)
-            usageAccess = ForegroundWatcher.hasUsageAccess(ctx)
             store.shizuku.refresh()
             delay(1500)
-        }
-    }
-
-    PixelCard(tone = 2) {
-        SectionTitle(
-            stringResource(R.string.setup_auto_off_title),
-            trailing = {
-                if (safetiesEnabled) {
-                    Caption(formatDuration(timeoutMs))
-                } else {
-                    LivePill(stringResource(R.string.setup_safeties_disabled_pill), ok = false)
-                }
-            },
-        )
-        if (safetiesEnabled) {
-            Caption(stringResource(R.string.setup_auto_off_body))
-            Caption(stringResource(R.string.setup_auto_off_protection))
-            GatedDurationSlider(
-                label = stringResource(R.string.setup_stay_on_for),
-                valueMs = timeoutMs,
-                minMs = 5_000,
-                safeMaxMs = Limits.WARN_ABOVE_MS,
-                extendedMaxMs = Limits.AMBIENT_MAX_MS,
-                unlockLabel = stringResource(R.string.setup_allow_five_minutes),
-                warnFirst = stringResource(R.string.setup_warn_long_title) to
-                    stringResource(R.string.setup_warn_long_body),
-                warnSecond = stringResource(R.string.setup_warn_long_confirm_title) to
-                    stringResource(R.string.setup_warn_long_confirm_body),
-                onChange = { store.setAmbientTimeoutMs(it) },
-            )
-        } else {
-            Caption(stringResource(R.string.setup_safeties_disabled_body))
-        }
-        ToggleRow(
-            label = stringResource(R.string.setup_safeties_toggle),
-            checked = safetiesEnabled,
-        ) { wanted ->
-            if (wanted) {
-                store.setSafetiesEnabled(true)
-            } else {
-                confirmingDisableSafeties = true
-            }
         }
     }
 
@@ -275,46 +209,8 @@ fun SetupScreen(store: Store) {
                 )
             }
         }
-        // The toggle and the suppression pill above say the same two words about the same thing, so
-        // they share the one string.
-        ToggleRow(stringResource(R.string.suppression_quiet_hours), quietEnabled) {
-            store.setQuietHours(it)
-        }
-        if (quietEnabled) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilledTonalButton(
-                    onClick = { pickTime(ctx, quietStart) { store.setQuietHours(true, startMin = it) } },
-                    modifier = Modifier.weight(1f),
-                ) { ButtonLabel(stringResource(R.string.setup_quiet_from, clock(quietStart))) }
-                FilledTonalButton(
-                    onClick = { pickTime(ctx, quietEnd) { store.setQuietHours(true, endMin = it) } },
-                    modifier = Modifier.weight(1f),
-                ) { ButtonLabel(stringResource(R.string.setup_quiet_until, clock(quietEnd))) }
-            }
-            ToggleRow(stringResource(R.string.setup_quiet_dim), quietDim) { store.setQuietDim(it) }
-            if (quietDim) {
-                PixelSlider(
-                    stringResource(R.string.setup_dim_to),
-                    quietDimPct.toFloat(),
-                    2f..40f,
-                    { store.setQuietDim(true, it.toInt()) },
-                ) { stringResource(R.string.setup_percent, it.toInt()) }
-            }
-        }
         ToggleRow(stringResource(R.string.setup_respect_dnd), respectDnd) { store.setRespectDnd(it) }
         ToggleRow(stringResource(R.string.setup_pause_saver), saverGuard) { store.setSaverGuard(it) }
-        ToggleRow(stringResource(R.string.setup_pause_low_battery), batteryGuard) {
-            store.setBatteryGuard(it)
-        }
-        if (batteryGuard) {
-            PixelSlider(
-                stringResource(R.string.setup_pause_below),
-                batteryMinPct.toFloat(),
-                Limits.BATTERY_MIN_PCT.toFloat()..Limits.BATTERY_MAX_PCT.toFloat(),
-                { store.setBatteryGuard(true, it.toInt()) },
-            ) { stringResource(R.string.setup_percent, it.toInt()) }
-            Caption(stringResource(R.string.setup_battery_note))
-        }
     }
 
     if (confirmingFaceDown) {
@@ -325,23 +221,6 @@ fun SetupScreen(store: Store) {
                 confirmingFaceDown = false
             },
             onDismiss = { confirmingFaceDown = false },
-        )
-    }
-
-    if (confirmingDisableSafeties) {
-        DoubleConfirm(
-            firstTitle = stringResource(R.string.setup_disable_safeties_warn_title),
-            firstBody = stringResource(R.string.setup_disable_safeties_warn_body),
-            secondTitle = stringResource(R.string.setup_disable_safeties_confirm_title),
-            secondBody = stringResource(R.string.setup_disable_safeties_confirm_body),
-            confirmLabel = stringResource(R.string.setup_disable_safeties_action),
-            onConfirmed = {
-                confirmingDisableSafeties = false
-                store.setSafetiesEnabled(false)
-            },
-            onCancelled = {
-                confirmingDisableSafeties = false
-            },
         )
     }
 
@@ -417,76 +296,9 @@ fun SetupScreen(store: Store) {
         }
     }
 
-    PixelCard {
-        SectionTitle(
-            stringResource(R.string.setup_usage_title),
-            trailing = {
-                LivePill(
-                    stringResource(
-                        if (usageAccess) R.string.setup_state_granted else R.string.setup_state_optional
-                    ),
-                    usageAccess,
-                )
-            },
-        )
-        Caption(stringResource(R.string.setup_usage_body))
-        FilledTonalButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) {
-            ButtonLabel(stringResource(R.string.setup_open_usage_access))
-        }
-    }
 
-    PixelCard {
-        SectionTitle(
-            stringResource(R.string.setup_updates_title),
-            trailing = {
-                Caption(
-                    stringResource(
-                        R.string.setup_updates_installed,
-                        BuildConfig.VERSION_NAME,
-                    )
-                )
-            },
-        )
-        when {
-            checkingForUpdates -> Caption(stringResource(R.string.setup_updates_checking))
-            updateResult == null -> Caption(stringResource(R.string.setup_updates_body))
-            updateResult is UpdateCheckResult.Available -> Caption(
-                stringResource(
-                    R.string.setup_updates_available,
-                    (updateResult as UpdateCheckResult.Available).release.versionName,
-                )
-            )
-            updateResult is UpdateCheckResult.Current ->
-                Caption(stringResource(R.string.setup_updates_current))
-            updateResult is UpdateCheckResult.NoPublishedRelease ->
-                Caption(stringResource(R.string.setup_updates_none))
-            else -> Caption(stringResource(R.string.setup_updates_failed))
-        }
 
-        val available = updateResult as? UpdateCheckResult.Available
-        if (available != null && !checkingForUpdates) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { openRelease(ctx, available.release.pageUrl) }) {
-                    ButtonLabel(stringResource(R.string.setup_updates_view_release))
-                }
-                TextButton(onClick = checkForUpdates) {
-                    ButtonLabel(stringResource(R.string.setup_updates_check_again))
-                }
-            }
-        } else {
-            FilledTonalButton(
-                onClick = checkForUpdates,
-                enabled = !checkingForUpdates,
-            ) {
-                ButtonLabel(
-                    stringResource(
-                        if (checkingForUpdates) R.string.setup_updates_checking
-                        else R.string.setup_updates_check,
-                    )
-                )
-            }
-        }
-    }
+
 
     PixelCard {
         SectionTitle(stringResource(R.string.setup_test_title))
@@ -737,16 +549,8 @@ private fun openShizukuListing(ctx: Context) {
         .onFailure { Toast.makeText(ctx, R.string.setup_no_browser, Toast.LENGTH_SHORT).show() }
 }
 
-private fun openRelease(ctx: Context, pageUrl: String) {
-    val uri = Uri.parse(pageUrl)
-    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
-        .onFailure { Toast.makeText(ctx, R.string.setup_no_browser, Toast.LENGTH_SHORT).show() }
-}
-
 private fun postSelfTestNotification(ctx: Context) {
     val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
-    // The channel id stays a literal — it is a key, not a label. The channel *name* is a label: it
-    // appears in the system's own notification settings for this app.
     nm.createNotificationChannel(
         android.app.NotificationChannel(
             "selftest",
@@ -763,19 +567,6 @@ private fun postSelfTestNotification(ctx: Context) {
             .setAutoCancel(true)
             .build()
     )
-}
-
-/** minutes since midnight to a 24-hour clock string */
-fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
-
-private fun pickTime(ctx: Context, currentMinutes: Int, onPicked: (Int) -> Unit) {
-    android.app.TimePickerDialog(
-        ctx,
-        { _, hour, minute -> onPicked(hour * 60 + minute) },
-        currentMinutes / 60,
-        currentMinutes % 60,
-        android.text.format.DateFormat.is24HourFormat(ctx),
-    ).show()
 }
 
 private fun hasNotificationAccess(ctx: Context): Boolean {

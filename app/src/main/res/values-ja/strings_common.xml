@@ -44,6 +44,12 @@
     <string name="pattern_rainbow">レインボー</string>
     <!-- "Rainbow" — the narrow form, for tiles and fill buttons where レインボー wraps and clips -->
     <string name="pattern_rainbow_short">虹</string>
+    <!-- "Strobe" -->
+    <string name="pattern_strobe">ストロボ</string>
+    <!-- "Charge fill" -->
+    <string name="pattern_charge_fill">充電フィル</string>
+    <!-- "Charge drain" -->
+    <string name="pattern_charge_drain">ドレイン</string>
     <!-- "Random colours" -->
     <string name="pattern_random">ランダムな色</string>
     <!-- "Per-LED custom" -->
@@ -64,10 +70,14 @@
     <string name="cycle_wave">波が LED アレイを 1 回横切ります。</string>
     <!-- "One trip through every hue, back to the start." -->
     <string name="cycle_rainbow">すべての色相を一巡して元に戻ります。</string>
+    <!-- "Strobe cycle meaning" -->
+    <string name="cycle_strobe">注意を引くための素早い高頻度の点滅です。</string>
+    <!-- "Charge fill cycle meaning" -->
+    <string name="cycle_charge_fill">LED アレイの下から上に向かって光が満ちていきます。</string>
+    <!-- "Charge drain cycle meaning" -->
+    <string name="cycle_charge_drain">LED アレイの上から下に向かって光が抜けていきます。</string>
 
     <!-- Why the array is being held dark -->
-    <!-- "Quiet hours" -->
-    <string name="suppression_quiet_hours">サイレント時間</string>
     <!-- "Low battery" -->
     <string name="suppression_low_battery">電池残量が少ない</string>
     <!-- "Battery Saver" — Android's own Japanese for the system feature -->

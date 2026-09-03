@@ -213,6 +213,7 @@ fun peeksToJson(peeks: List<MessageInfo>, note: String): String {
                 put("groupSummary", peek.isGroupSummary)
                 put("group", peek.isGroup)
                 put("usableName", peek.displayName != null)
+                put("isAlarm", peek.isAlarm)
                 // Without this a bug report of a failed read is indistinguishable from an app that
                 // names nobody: both arrive as a package and a row of nulls. It is the one field
                 // that says which of the two the reader is looking at.

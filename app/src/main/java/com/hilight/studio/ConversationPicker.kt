@@ -614,11 +614,7 @@ private fun ConversationRow(ref: ConversationRef, onPick: () -> Unit) {
  * check is two lines of a documented Settings.Secure key, so a second copy is cheaper than the wrong
  * kind of coupling — but if either ever gains a subtlety, both must gain it.
  */
-private fun hasListenerAccess(ctx: Context): Boolean {
-    val flat = Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
-        ?: return false
-    return flat.contains(ctx.packageName)
-}
+private fun hasListenerAccess(ctx: Context): Boolean = Permissions.hasNotificationListenerAccess(ctx)
 
 /**
  * The display name behind a contact URI handed back by the system picker.

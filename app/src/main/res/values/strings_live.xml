@@ -26,7 +26,6 @@
 
     <!-- Why the array is dark while the switch is on. These are the full explanations; the two-word
          forms the tile shows are suppression_* in strings_common.xml. -->
-    <string name="live_suppressed_quiet_hours">Quiet hours: the array stays dark until your window ends.</string>
     <string name="live_suppressed_low_battery">Battery is low, so the array is paused. Charging resumes it.</string>
     <string name="live_suppressed_power_saver">Battery Saver is on, so the array is paused.</string>
     <string name="live_suppressed_screen_on">Set to light only while the screen is off.</string>
@@ -39,7 +38,7 @@
     <string name="live_safety_resting">Resting to protect the LEDs — they have been lit too much recently.</string>
     <string name="live_safety_timed_out">Auto-off reached. Change the style or flip the switch to light it again.</string>
     <string name="live_safety_countdown">Auto-off in %1$ds · duty used %2$d%%</string>
-    <string name="live_safeties_disabled">Continuous illumination · Safeties disabled</string>
+    <string name="live_safeties_disabled">Continuous illumination · Safeguards disabled</string>
 
     <!-- Renderer diagnostics under the countdown. %1$d is the process id, %2$s one of the two
          session states below. -->

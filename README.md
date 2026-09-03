@@ -1,223 +1,148 @@
 # HiLight+
 
-This is a fork of the original [HiLight Studio](https://github.com/DhananjayBhosale/hilight-studio) project.
+HiLight+ is an open-source, privacy-first controller for the eight-LED rear HiLight array on Pixel 11 series devices.
 
-Control the eight-LED HiLight array on Pixel 11 series devices.
-
-[![Android checks](https://github.com/DhananjayBhosale/hilight-studio/actions/workflows/android.yml/badge.svg)](https://github.com/DhananjayBhosale/hilight-studio/actions/workflows/android.yml)
-[![Latest release](https://img.shields.io/github/v/release/DhananjayBhosale/hilight-studio?include_prereleases&label=release)](https://github.com/DhananjayBhosale/hilight-studio/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2f81f7.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Android%2017%20(API%2037)-blue.svg)](https://developer.android.com)
+[![Device Support](https://img.shields.io/badge/devices-Pixel%2011%20Pro%20%7C%20XL%20%7C%20Fold-brightgreen.svg)](#supported-devices)
 
 > [!IMPORTANT]
-> HiLight+ is experimental and supports only the Pixel 11 Pro, Pixel 11 Pro XL, and Pixel 11 Pro Fold on Android 17 (API 37). It is not affiliated with or endorsed by Google.
+> HiLight+ is designed specifically for Pixel 11 series hardware running Android 17 (API 37). It requires privileged access (Root or Shizuku) to interact with the Android lights service. HiLight+ is not affiliated with or endorsed by Google.
 
-<p align="center">
-  <img src="docs/media/screen-live.png" alt="Live tab controlling the HiLight array on a Pixel 11 Pro XL" width="420">
-</p>
+---
+
+## What's New in v2.0
+
+- **Unified Presets Dashboard**: Replaced the previous multi-tab navigation with a streamlined, single-screen dashboard featuring a live LED status hero, quick toggles, and instant preset configuration.
+- **Smart Presets**:
+  - **Google Recorder**: Breathes red dynamically while recording audio in Google Recorder.
+  - **Charging Alert**: Displays battery-percentage color feedback when connected to a charger.
+  - **Battery Saver Alert**: Visual warning pulse when Battery Saver turns on.
+  - **Alarm Alert**: High-visibility strobe effect when system alarms fire.
+- **Bluetooth Device Rules**: Trigger custom LED patterns and colors on connect/disconnect for any Bluetooth device or specific paired accessories (headphones, smartwatch, car audio).
+- **Face-Down Detection**: Intelligent sensor gating using accelerometer data—lights only illuminate when the phone is resting face down on a surface.
+- **Enhanced Notifications & Contact Rules**: Assign custom lighting rules per app or per contact across messaging apps (WhatsApp, Telegram, Signal, Discord, Google Messages) without needing Android Contacts permissions.
+- **Material 3 Interface**: Modern Pixel-inspired design with adaptive icons, Japanese localization, and refined dark theme.
+
+---
+
+## Supported Devices
+
+- Google Pixel 11 Pro
+- Google Pixel 11 Pro XL
+- Google Pixel 11 Pro Fold
+
+Requires Android 17 (API 37).
+
+---
 
 ## Features
 
-- Solid colours and animated patterns across all eight LEDs
-- Per-app rules for foreground use and notifications
-- Optional global or per-notification **face-down only** rules, with a first-use caution and live
-  position status
-- Customisable microphone and camera activity rules, with any built-in animation and colour, for any
-  app or one selected app
-- Per-contact rules: a colour for one person or one chat, picked from the chats HiLight has seen
-- Saved presets with import and export
-- Wallpaper-derived colours and a Quick Settings tile
-- Quiet hours, Do Not Disturb, Battery Saver, and low-battery controls
-- English and Japanese, selectable per app from Android's own language settings
-- Automatic root access when available, with Shizuku and ADB as fallbacks
-- Privacy-safe renderer diagnostics and a manual black-only LED cleanup retry
-- Manual update checks against the project's GitHub releases
+### Unified Dashboard & Presets
+- Master switch with real-time connection status and LED driver indicator.
+- Instant access to built-in presets: Google Recorder, Charging, Battery Saver, and Alarms.
+- Live preview cards and color pickers for custom alert configurations.
 
-## Fork Changes
+### Notifications & Per-Contact Rules
+- **All Notifications**: Catch-all lighting rule for incoming alerts.
+- **Per-App Customization**: Set unique colors, brightness, and animations per installed application.
+- **Per-Contact Messaging Alerts**: Differentiate messages from specific people or channels across WhatsApp, Telegram, Signal, Slack, Discord, and Google Messages.
+- **Notification Inspector**: Built-in debugging tool to test notification triggers safely without exposing message content.
 
-- **Bluetooth Device Rules**: Trigger custom LED patterns and animations on connect/disconnect for specific or any Bluetooth devices.
-- **Global Contact Rules**: Lighting alerts for specific contacts globally across all messaging apps (with notification learning support for apps like Discord).
-- **Floating Pill Navigation**: Modern floating bottom navigation bar with animated tab labels that display for the active tab only.
-- **Simplified Setup**: Streamlined setup menu and deprecated legacy ADB helper.
+### Bluetooth Device Automation
+- Automatic trigger rules upon connecting to Bluetooth devices.
+- Configure rules for any Bluetooth device or choose from paired device lists.
 
-## Screenshots
+### Face-Down Intelligent Gating
+- Restricts LED illumination to when the device is resting face-down.
+- Integrated gravity and accelerometer hysteresis prevents false triggers while handling the phone.
+### Privacy by Design
+- **Completely Offline**: Zero internet permissions (`android.permission.INTERNET` is neither requested nor used).
+- **No Analytics / No Telemetry**: No trackers, ads, accounts, or background data collection.
+- **Zero Content Storage**: Message bodies, notification text, audio, and camera feeds are never stored, inspected, or logged.
 
-<table>
-<tr>
-<td width="33%"><img src="docs/media/screen-style.png" alt="Style tab with presets, patterns, and colour controls"></td>
-<td width="33%"><img src="docs/media/screen-apps.png" alt="Apps tab with per-app rules"></td>
-<td width="33%"><img src="docs/media/screen-setup.png" alt="Setup tab with access and safety controls"></td>
-</tr>
-<tr>
-<td align="center"><sub><b>Style</b></sub></td>
-<td align="center"><sub><b>Apps</b></sub></td>
-<td align="center"><sub><b>Setup</b></sub></td>
-</tr>
-</table>
+---
 
-## Install
+## Privileged Access Setup
 
-For now, install Hilight+ with ADB. Play Protect may block direct installs from a browser or file manager because the app uses notification access for LED alerts.
+Because Android limits raw LED array control to system-level services, HiLight+ requires privileged access via one of the following methods:
 
-1. Download the signed APK from the [latest GitHub prerelease](https://github.com/DhananjayBhosale/hilight-studio/releases) to your computer.
-2. Connect a supported Pixel with USB debugging enabled and approve the computer on the phone.
-3. From the folder containing the APK, run:
+### 1. Root (Magisk / KernelSU / APatch) - Recommended for rooted devices
+- Open HiLight+ and turn the master toggle on.
+- Grant the one-time Superuser prompt from your root manager.
+- No computer or additional configuration required.
 
+### 2. Shizuku - Recommended for unrooted devices
+1. Install [Shizuku](https://shizuku.rikka.app/) (v12 or newer).
+2. Start Shizuku using Wireless debugging.
+3. Open HiLight+ -> tap Settings (gear icon in the top app bar).
+4. Tap Request access and approve Shizuku permissions.
+5. Re-open HiLight+ after a reboot once Shizuku is started.
+
+---
+
+## Installation
+
+1. Download the latest release APK (`com.grimxero.hilightplus`).
+2. Install via ADB or your preferred package manager:
 ```bash
-adb install -r HiLight-Studio-v1.0.10-experimental-signed.apk
+adb install -r HiLightPlus-v2.0.apk
 ```
+3. Grant **Notification Access** when prompted to enable notification and per-contact alerts.
+4. (Optional) Grant **Bluetooth permission** to enable Bluetooth connection alerts.
 
-If you previously installed v1.0.3 or an older debug-signed build, uninstall it once before installing a permanently signed release because the signing certificates are different:
+---
 
-```bash
-adb uninstall com.hilight.studio
-adb install HiLight-Studio-v1.0.10-experimental-signed.apk
-```
+## Building from Source
 
-The published APK is an experimental release signed with Hilight+'s permanent release
-certificate. v1.0.10 updates any release carrying that same certificate normally.
+### Prerequisites
+- JDK 17 or JDK 21
+- Android SDK Platform 37 (Android 17)
+- Android Studio or Gradle CLI
 
-Hilight+ needs privileged access to the Android lights service. The renderer must be restarted after every reboot.
-
-### Root
-
-If the phone is rooted, open Hilight+ and turn it on. The app detects root automatically and
-uses it instead of Shizuku or ADB. Approve the one-time request from your root manager when it
-appears; no other setup is needed.
-
-### Shizuku
-
-1. Install [Shizuku](https://shizuku.rikka.app/) v12 or newer.
-2. Start it using Wireless debugging.
-3. Open HiLight+, go to **Setup**, tap **Request access**, and approve the request.
-
-Restart Shizuku after each reboot, then reopen Hilight+. v1.0.9 checks the renderer identity
-before replaying the visible/current state. It may send a minimal disabled state to hold output dark
-while an old daemon is removed and rebound once; if ownership is still unresolved, the app fails
-closed.
-
-### ADB
-
-1. Enable **Developer options** and **USB debugging** on the phone.
-2. Install and open Hilight+ once so it can create its state files.
-3. In **Setup → ADB**, copy the single combined command for your desktop shell. It enumerates only the exact HiLight
-   helper/Shizuku process identities, sends cooperative termination, waits up to 6.5 seconds for
-   confirmed exit, and only then starts a fresh helper with a per-process instance ID. Starting is
-   skipped if any old renderer survives. Contributors on macOS or Linux can run
-   `./scripts/start-helper.sh`, which applies the same fence.
-
-The helper runs in the background and redirects output to its log, so the combined command normally
-prints nothing. Startup can take roughly 2–3 seconds while the renderer completes synchronous
-black-only cleanup. Direct `AdbHelper` launches must pass a valid explicit `--instance` value; use the
-Setup command or script so that identity and the singleton lock are configured correctly.
-
-Check the helper log:
+### Build Commands
+Clone the repository and build using the Gradle wrapper:
 
 ```bash
-adb shell cat /data/local/tmp/hilight.log
-```
+# Clone the repository
+git clone https://github.com/GrimXer0/hilightplus.git
+cd hilightplus
 
-A successful start reports `connected: 8 HiLight LEDs`. If that message does not appear after the
-startup cleanup window, confirm that you copied the command for the correct desktop shell.
+# Run unit tests
+./gradlew testDebugUnitTest
 
-### Check renderer ownership or report a stuck LED
-
-Only one renderer can drive the array. After cleanup settles, HiLight should own zero sessions while
-it is off or dark, and exactly one only while it is visibly driving the LEDs. Under **Setup**, **Copy
-LED diagnostics** reports this as `session.open` without copying notification content, package names,
-accounts, device identifiers, or logcat.
-
-With no call, Gemini, or other stock Pixel effect active, the total framework session count can also
-be checked with:
-
-```bash
-adb shell dumpsys lights | grep -c "Session token="
-```
-
-Expect `0` after HiLight cleanup settles and `1` while HiLight is visibly driving. If ownership is
-wrong, copy and run the current command from **Setup → ADB** again.
-
-If a physical LED remains lit after an animation expires, turn HiLight off, wait for the automatic
-three-pass cleanup to finish, then use **Retry LED cleanup** under **Setup**. The retry sends only
-black states and does not flash colours. Copy LED diagnostics before restarting anything and attach
-it to the bug report with the Pixel model, Android build, transport, pattern, and reproduction count.
-The diagnostics can prove what Android accepted and which session closed; only observation of the
-phone can prove whether the LED itself switched off. See the
-[affected-device validation protocol](docs/specs/2026-08-27-stuck-led-1-0-9.md#affected-device-release-gate).
-
-After setup, grant **Notification access** for notification rules and **Usage access** for
-foreground-app rules. Privacy activity rules observe Android's active microphone or camera state in
-the privileged renderer and do not need either permission. Turn on **Live**, then choose a look in
-**Style**. A new installation starts with its always-on style set to **Off**.
-
-## Safety limits
-
-The renderer enforces these limits even if app state is edited:
-
-- Ambient effects stop after 30 seconds by default and can be raised to 5 minutes. The renderer also
-  enforces that five-minute ceiling, so a modified bridge document cannot bypass it.
-- Notification effects are limited to 1 minute.
-- Privacy activity rules run only while the microphone or camera remains active. Their default rhythm
-  is 10 seconds on, 10 seconds off, looping while active.
-- Sustained brightness tapers after 10 seconds of continuous light.
-- The array can be active for at most half of any 10-minute window.
-- Battery Saver, low-battery, quiet-hours, screen-state, and Do Not Disturb rules can pause output.
-
-Long, continuous use of the HiLight LEDs has not been tested. If you build the project yourself, you can change the timing and safety values in your copy. Custom builds are your responsibility.
-
-See [Technical details](docs/TECHNICAL.md) for the renderer architecture, hardware findings, device verification, and known limits.
-
-## Privacy
-
-Hilight+ has no analytics, account system, or telemetry. It uses the internet only when you
-tap **Check for updates** under Setup, which fetches public release information from GitHub. No app
-rules, notification data, or settings are sent. App rules and presets stay on the device.
-Notification and usage access are optional and are used locally for the rules you enable. Privacy
-activity rules observe only whether Android reports the microphone or camera as active; HiLight never
-reads or records audio, video, or their contents.
-
-**Copy LED diagnostics** is local and allowlisted. It includes app/device build labels, renderer
-identity, transport, session lifecycle, cleanup outcome, and state revisions; it excludes notification
-content, package names, accounts, device serial, Android ID, and logcat.
-
-Per-contact rules read the sender's name from the notification itself, so they need no contacts permission — picking a contact by hand uses the system picker, which hands over only the row you tap. HiLight remembers the names of chats it has seen so the picker needs no typing; that list is stored on the device, is capped, and can be cleared at any time with **Forget remembered chats** under Setup. Message text is never stored, never logged, and never included in anything the notification inspector copies or shares.
-
-## Build from source
-
-Requirements:
-
-- JDK 21
-- Android SDK platform 37.0
-- Android Studio or a command-line Android SDK installation
-
-```bash
-git clone https://github.com/DhananjayBhosale/hilight-studio.git
-cd hilight-studio
-./gradlew :app:testDebugUnitTest :app:build :app:lint
-```
-
-Build an installable developer APK with:
-
-```bash
+# Assemble Debug APK
 ./gradlew :app:assembleDebug
 ```
 
-The APK is written under `app/build/outputs/apk/debug/`. You may fork the repository, change the source, and build your own version under the terms of the MIT License.
+The output APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+---
+
+## Localization
+
+HiLight+ includes full language support for:
+- English (en-US)
+- Japanese (ja-JP)
+
+Per-app language preferences can be changed directly in **Android Settings -> System -> Languages -> App Languages -> HiLight+**.
+
+---
 
 ## Contributing
 
-Issues and pull requests are welcome. Hardware reports should include the Pixel model, Android build,
-renderer transport, exact steps, reproduction count, and the output of **Copy LED diagnostics** when
-available. Do not include notification contents or other personal data.
+Issues and pull requests are welcome. When filing hardware reports, please include:
+- Pixel model & Android build version
+- Transport method (Root or Shizuku)
+- Steps to reproduce
+- Output of **Copy LED diagnostics** (from Settings)
 
-Read [Contributing](CONTRIBUTING.md) before opening a pull request. Security issues must follow the private process in [Security policy](SECURITY.md).
+Please review [CONTRIBUTING.md](CONTRIBUTING.md) and our [Security Policy](SECURITY.md).
 
-## Project documents
-
-- [Changelog](CHANGELOG.md)
-- [Technical details](docs/TECHNICAL.md)
-- [Release process](docs/RELEASING.md)
-- [Code of Conduct](CODE_OF_CONDUCT.md)
+---
 
 ## License
 
-[MIT](LICENSE). You may use, modify, redistribute, and sell the project. Redistributed copies must retain the license notice.
+This project is licensed under the [MIT License](LICENSE).
+
+Based on the original [HiLight Studio](https://github.com/DhananjayBhosale/hilight-studio) project by Dhananjay Bhosale.

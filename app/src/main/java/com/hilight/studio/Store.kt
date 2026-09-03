@@ -2,6 +2,8 @@ package com.hilight.studio
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -258,6 +260,17 @@ internal fun canRetryLedCleanup(
     !status.privacyObserverEnabled
 
 /**
+ * Returns a smooth color representing the given battery percentage (0..100).
+ * Scales hue from red (0% -> hue 0°) through amber/yellow (around 30-50%) to green (100% -> hue 135°).
+ */
+internal fun batteryColorForPct(pct: Int): Int {
+    val clamped = pct.coerceIn(0, 100)
+    // Map 0..100 to hue 0..135 (Red -> Orange -> Yellow -> Lime -> Bright Green)
+    val hue = (clamped / 100f) * 135f
+    return Renderer.hsv(hue, 1f, 1f)
+}
+
+/**
  * Single source of truth for the UI and the triggers, and the only thing that pushes to a [Backend].
  *
  * Output layering, highest priority first:
@@ -286,25 +299,9 @@ class Store private constructor(private val app: Context) {
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     private val _ambientTimeoutMs =
-        MutableStateFlow(prefs.getInt("ambientTimeoutMs", Limits.AMBIENT_DEFAULT_MS))
+        MutableStateFlow(prefs.getInt("ambientTimeoutMs", 0))
     val ambientTimeoutMs: StateFlow<Int> = _ambientTimeoutMs.asStateFlow()
 
-    private val _quietEnabled = MutableStateFlow(prefs.getBoolean("quietEnabled", false))
-    val quietEnabled: StateFlow<Boolean> = _quietEnabled.asStateFlow()
-
-    /** minutes since midnight */
-    private val _quietStart = MutableStateFlow(prefs.getInt("quietStart", 23 * 60))
-    val quietStart: StateFlow<Int> = _quietStart.asStateFlow()
-
-    private val _quietEnd = MutableStateFlow(prefs.getInt("quietEnd", 7 * 60))
-    val quietEnd: StateFlow<Int> = _quietEnd.asStateFlow()
-
-    /** Dim through quiet hours instead of going fully dark. */
-    private val _quietDim = MutableStateFlow(prefs.getBoolean("quietDim", false))
-    val quietDim: StateFlow<Boolean> = _quietDim.asStateFlow()
-
-    private val _quietDimPct = MutableStateFlow(prefs.getInt("quietDimPct", 12))
-    val quietDimPct: StateFlow<Int> = _quietDimPct.asStateFlow()
 
     private val _screenOffOnly = MutableStateFlow(prefs.getBoolean("screenOffOnly", false))
     val screenOffOnly: StateFlow<Boolean> = _screenOffOnly.asStateFlow()
@@ -335,8 +332,17 @@ class Store private constructor(private val app: Context) {
     private val _respectDnd = MutableStateFlow(prefs.getBoolean("respectDnd", true))
     val respectDnd: StateFlow<Boolean> = _respectDnd.asStateFlow()
 
-    private val _safetiesEnabled = MutableStateFlow(prefs.getBoolean("safetiesEnabled", true))
+    private val _safetiesEnabled = MutableStateFlow(prefs.getBoolean("safetiesEnabled", false))
     val safetiesEnabled: StateFlow<Boolean> = _safetiesEnabled.asStateFlow()
+
+    private val _chargingAlert = MutableStateFlow(prefs.getBoolean("chargingAlert", true))
+    val chargingAlert: StateFlow<Boolean> = _chargingAlert.asStateFlow()
+
+    private val _batterySaverAlert = MutableStateFlow(prefs.getBoolean("batterySaverAlert", true))
+    val batterySaverAlert: StateFlow<Boolean> = _batterySaverAlert.asStateFlow()
+
+    private val _alarmAlert = MutableStateFlow(prefs.getBoolean("alarmAlert", true))
+    val alarmAlert: StateFlow<Boolean> = _alarmAlert.asStateFlow()
 
     private val _suppression = MutableStateFlow<Suppression?>(null)
     val suppression: StateFlow<Suppression?> = _suppression.asStateFlow()
@@ -432,6 +438,10 @@ class Store private constructor(private val app: Context) {
     private var activeAlert: JSONObject? = null
     private var activeAlertSource: AlertSource? = null
     private var activeAlertFaceDownGated = false
+    private var lastPowerSaveMode: Boolean = powerSaveMode()
+    private var activeBluetoothAlertDeviceAddress: String? = null
+    private var activeBluetoothAlertEvent: BluetoothEvent? = null
+    private var bluetoothDisconnectCheckRunnable: Runnable? = null
     private var alertExpiry: Runnable? = null
     private var stateRevision = SystemClock.elapsedRealtime()
     private var rootTransition = false
@@ -491,7 +501,7 @@ class Store private constructor(private val app: Context) {
     init {
         Bridge.ensureFiles(app)
         _suppression.value = suppressionNow()
-        // cheap clock/battery watch: quiet hours start and battery drops must take effect on their own
+        // cheap battery watch: battery drops must take effect on their own
         main.post(object : Runnable {
             override fun run() {
                 refreshSuppression()
@@ -512,7 +522,20 @@ class Store private constructor(private val app: Context) {
                             cancelAlert()
                             refreshSuppression()
                         }
-                        // plugging in, unplugging, or toggling Battery Saver: re-check, but a power
+                        Intent.ACTION_POWER_CONNECTED -> {
+                            refreshSuppression()
+                            onChargingConnected()
+                        }
+                        android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
+                            val isPowerSave = powerSaveMode()
+                            val turnedOn = isPowerSave && !lastPowerSaveMode
+                            lastPowerSaveMode = isPowerSave
+                            refreshSuppression()
+                            if (turnedOn) {
+                                onBatterySaverTurnedOn()
+                            }
+                        }
+                        // unplugging or other power events: re-check, but a power
                         // event is not the user looking at the phone, so any alert keeps running
                         else -> refreshSuppression()
                     }
@@ -730,28 +753,6 @@ class Store private constructor(private val app: Context) {
         pushCurrent()
     }
 
-    fun setQuietHours(enabled: Boolean, startMin: Int = _quietStart.value, endMin: Int = _quietEnd.value) {
-        _quietEnabled.value = enabled
-        _quietStart.value = startMin
-        _quietEnd.value = endMin
-        prefs.edit()
-            .putBoolean("quietEnabled", enabled)
-            .putInt("quietStart", startMin)
-            .putInt("quietEnd", endMin)
-            .apply()
-        pushCurrent()
-    }
-
-    fun setQuietDim(dim: Boolean, pct: Int = _quietDimPct.value) {
-        _quietDim.value = dim
-        _quietDimPct.value = pct.coerceIn(2, 40)
-        prefs.edit()
-            .putBoolean("quietDim", dim)
-            .putInt("quietDimPct", _quietDimPct.value)
-            .apply()
-        pushCurrent()
-    }
-
     fun setScreenOffOnly(v: Boolean) {
         _screenOffOnly.value = v
         prefs.edit().putBoolean("screenOffOnly", v).apply()
@@ -803,6 +804,151 @@ class Store private constructor(private val app: Context) {
     fun setRespectDnd(v: Boolean) {
         _respectDnd.value = v
         prefs.edit().putBoolean("respectDnd", v).apply()
+    }
+
+    fun setChargingAlert(enabled: Boolean) {
+        _chargingAlert.value = enabled
+        prefs.edit().putBoolean("chargingAlert", enabled).apply()
+    }
+
+    fun setBatterySaverAlert(enabled: Boolean) {
+        _batterySaverAlert.value = enabled
+        prefs.edit().putBoolean("batterySaverAlert", enabled).apply()
+    }
+
+    fun setAlarmAlert(enabled: Boolean) {
+        _alarmAlert.value = enabled
+        prefs.edit().putBoolean("alarmAlert", enabled).apply()
+    }
+
+    fun onBatterySaverTurnedOn() {
+        if (!_enabled.value || !_batterySaverAlert.value) return
+        if (_faceDownOnly.value && !isFaceDownNow()) return
+        // Guards check with source = AlertSource.BATTERY_SAVER which bypasses powerSaveMode suppression
+        val durationMs = 3500
+        val drainSpeedMs = 1500
+        holdAlert(
+            alert = Bridge.alertJson(
+                id = Bridge.nextAlertId(),
+                pattern = Pattern.CHARGE_DRAIN,
+                color = 0xFFFF1744.toInt(),
+                durationMs = durationMs,
+                speedMs = drainSpeedMs,
+                brightness = 1f,
+                source = AlertSource.BATTERY_SAVER,
+            ),
+            durationMs = durationMs,
+            arm = false,
+            preview = null,
+            source = AlertSource.BATTERY_SAVER,
+            faceDownGated = _faceDownOnly.value,
+        )
+    }
+
+    fun onChargingConnected() {
+        if (!_enabled.value || !_chargingAlert.value) return
+        if (_faceDownOnly.value && !isFaceDownNow()) return
+        if (guardState().alertSuppression() != null) return
+        val currentPct = rawBatteryPct()
+        val indicatorColor = batteryColorForPct(currentPct)
+        val durationMs = 3500
+        val fillSpeedMs = 1500
+        holdAlert(
+            alert = Bridge.alertJson(
+                id = Bridge.nextAlertId(),
+                pattern = Pattern.CHARGE_FILL,
+                color = indicatorColor,
+                durationMs = durationMs,
+                speedMs = fillSpeedMs,
+                brightness = 1f,
+                source = AlertSource.NOTIFICATION,
+            ),
+            durationMs = durationMs,
+            arm = false,
+            preview = null,
+            source = AlertSource.NOTIFICATION,
+            faceDownGated = _faceDownOnly.value,
+        )
+    }
+
+    fun isRecorderPresetActive(rules: List<PrivacyRule> = _privacyRules.value): Boolean =
+        rules.any { it.activity == PrivacyActivity.MICROPHONE && it.pkg == RECORDER_PACKAGE && it.enabled }
+
+    fun setRecorderPreset(enabled: Boolean) {
+        val out = _privacyRules.value.filterNot {
+            it.activity == PrivacyActivity.MICROPHONE && (it.pkg == RECORDER_PACKAGE || it.pkg == AppRule.ANY_APP)
+        }.toMutableList()
+        if (enabled) {
+            out += PrivacyRule(
+                activity = PrivacyActivity.MICROPHONE,
+                pkg = RECORDER_PACKAGE,
+                appLabel = "Recorder",
+                enabled = true,
+                pattern = Pattern.BREATHE,
+                color = 0xFFFF1744.toInt(),
+                speedMs = 500,
+                lightMs = 1000,
+                cooldownMs = 5000,
+            )
+        }
+        _privacyRules.value = out
+        savePrivacyRules()
+        pushCurrent(arm = false)
+    }
+
+    fun addSimpleBluetoothRule(address: String, name: String, color: Int) {
+        upsertBluetoothRule(
+            BluetoothRule(
+                deviceAddress = address,
+                deviceName = name,
+                event = BluetoothEvent.CONNECT,
+                enabled = true,
+                pattern = Pattern.WAVE,
+                color = color,
+                durationMs = 4000,
+                onlyWhenFaceDown = _faceDownOnly.value,
+            )
+        )
+    }
+
+    fun addSimpleAppRule(pkg: String, label: String, color: Int) {
+        upsertRule(
+            AppRule(
+                pkg = pkg,
+                label = label,
+                enabled = true,
+                trigger = Trigger.NOTIFICATION,
+                pattern = Pattern.PULSE,
+                color = color,
+                durationMs = 8000,
+                onlyWhenFaceDown = _faceDownOnly.value,
+            )
+        )
+    }
+
+    fun addSimpleContactRule(
+        pkg: String,
+        label: String,
+        contactName: String,
+        contactKey: String?,
+        isGroup: Boolean,
+        color: Int,
+    ) {
+        upsertRule(
+            AppRule(
+                pkg = pkg,
+                label = label,
+                conversationName = contactName,
+                conversationKey = contactKey,
+                conversationIsGroup = isGroup,
+                enabled = true,
+                trigger = Trigger.NOTIFICATION,
+                pattern = Pattern.PULSE,
+                color = color,
+                durationMs = 8000,
+                onlyWhenFaceDown = _faceDownOnly.value,
+            )
+        )
     }
 
     fun setPriority(v: Int) {
@@ -1310,7 +1456,7 @@ class Store private constructor(private val app: Context) {
         // NotificationTrigger checks this before posting here, and main checks again because the
         // phone can be lifted during that hop. Unknown or stale sensor state always fails closed.
         if (rule.onlyWhenFaceDown && !isFaceDownNow()) return
-        // Quiet hours and the battery rules silence a flash; the global "only while the screen is
+        // The battery rules silence a flash; the global "only while the screen is
         // off" switch does not. That switch governs the always-on look, and letting it block here
         // killed every per-app colour for as long as the screen was on. Per-rule
         // AppRule.onlyWhenScreenOff is how a rule asks to flash only on a dark screen.
@@ -1331,6 +1477,34 @@ class Store private constructor(private val app: Context) {
             preview = null,
             source = AlertSource.NOTIFICATION,
             faceDownGated = rule.onlyWhenFaceDown,
+        )
+    }
+
+    /** Fires an urgent alarm alert using the STROBE pattern. */
+    fun fireAlarmAlert(color: Int = 0xFFFFD600.toInt()) { // Vivid amber/yellow alarm color
+        if (Looper.myLooper() != main.looper) {
+            main.post { runCatching { fireAlarmAlert(color) }.onFailure { Log.w(TAG, "alarm alert failed", it) } }
+            return
+        }
+        if (!_enabled.value || !_alarmAlert.value) return
+        if (_faceDownOnly.value && !isFaceDownNow()) return
+        if (guardState().alertSuppression() != null) return
+        val durationMs = 15_000
+        holdAlert(
+            alert = Bridge.alertJson(
+                id = Bridge.nextAlertId(),
+                pattern = Pattern.STROBE,
+                color = color,
+                durationMs = durationMs,
+                speedMs = 1200,
+                brightness = 0.75f,
+                source = AlertSource.ALARM,
+            ),
+            durationMs = durationMs,
+            arm = false,
+            preview = null,
+            source = AlertSource.ALARM,
+            faceDownGated = _faceDownOnly.value,
         )
     }
 
@@ -1355,6 +1529,20 @@ class Store private constructor(private val app: Context) {
             main.post { onBluetoothEvent(address, name, event) }
             return
         }
+
+        if (event == BluetoothEvent.DISCONNECT) {
+            if (activeAlert != null && activeAlertSource == AlertSource.BLUETOOTH && activeBluetoothAlertEvent == BluetoothEvent.CONNECT) {
+                val matches = activeBluetoothAlertDeviceAddress.isNullOrEmpty() ||
+                    activeBluetoothAlertDeviceAddress == BluetoothRule.ANY_DEVICE ||
+                    address.isEmpty() ||
+                    activeBluetoothAlertDeviceAddress.equals(address, ignoreCase = true)
+                if (matches) {
+                    Log.d(TAG, "Bluetooth device $address disconnected while playing animation; aborting")
+                    cancelAlert()
+                }
+            }
+        }
+
         val rule = findBluetoothRule(address, event) ?: return
         if (!_enabled.value) return
         if (rule.onlyWhenScreenOff && screenOn()) {
@@ -1388,6 +1576,8 @@ class Store private constructor(private val app: Context) {
             preview = null,
             source = AlertSource.BLUETOOTH,
             faceDownGated = rule.onlyWhenFaceDown,
+            bluetoothDeviceAddress = address.ifEmpty { rule.deviceAddress },
+            bluetoothEvent = event,
         )
     }
 
@@ -1431,10 +1621,15 @@ class Store private constructor(private val app: Context) {
         preview: Ambient?,
         source: AlertSource,
         faceDownGated: Boolean = false,
+        bluetoothDeviceAddress: String? = null,
+        bluetoothEvent: BluetoothEvent? = null,
     ) {
+        stopBluetoothDisconnectCheck()
         activeAlert = alert
         activeAlertSource = source
         activeAlertFaceDownGated = faceDownGated
+        activeBluetoothAlertDeviceAddress = bluetoothDeviceAddress
+        activeBluetoothAlertEvent = bluetoothEvent
         alertIsPreview = preview != null
         _previewLook.value = preview
         // A preview is a deliberate "show me this now", so it lights the array even with the master
@@ -1448,13 +1643,20 @@ class Store private constructor(private val app: Context) {
         }
         alertExpiry = r
         main.postDelayed(r, durationMs.toLong() + 150)
+
+        if (source == AlertSource.BLUETOOTH && bluetoothEvent == BluetoothEvent.CONNECT) {
+            startBluetoothDisconnectCheck()
+        }
     }
 
     /** Drops the top layer and re-pushes whatever sits underneath it. */
     private fun releaseAlert() {
+        stopBluetoothDisconnectCheck()
         activeAlert = null
         activeAlertSource = null
         activeAlertFaceDownGated = false
+        activeBluetoothAlertDeviceAddress = null
+        activeBluetoothAlertEvent = null
         alertIsPreview = false
         _previewLook.value = null
         pushCurrent(arm = false)       // handing the layer back must not extend the ambient window
@@ -1466,11 +1668,94 @@ class Store private constructor(private val app: Context) {
      * Called when the user turns the screen on or unlocks: the alert exists to be noticed, so once it
      * has been there is nothing to keep lit. No-op when no alert is in flight.
      */
-    fun cancelAlert() {
+    fun cancelAlert(force: Boolean = false) {
         if (activeAlert == null) return
+        if (!force && activeAlertSource == AlertSource.ALARM) return
         alertExpiry?.let { main.removeCallbacks(it) }
         alertExpiry = null
         releaseAlert()
+    }
+
+    private fun startBluetoothDisconnectCheck() {
+        stopBluetoothDisconnectCheck()
+        val checkRunnable = object : Runnable {
+            override fun run() {
+                if (activeAlert == null || activeAlertSource != AlertSource.BLUETOOTH || activeBluetoothAlertEvent != BluetoothEvent.CONNECT) {
+                    stopBluetoothDisconnectCheck()
+                    return
+                }
+                val address = activeBluetoothAlertDeviceAddress
+                if (!isBluetoothDeviceConnected(address)) {
+                    Log.d(TAG, "Bluetooth device $address is no longer connected; aborting animation")
+                    cancelAlert()
+                    return
+                }
+                bluetoothDisconnectCheckRunnable?.let { main.postDelayed(it, BLUETOOTH_DISCONNECT_POLL_INTERVAL_MS) }
+            }
+        }
+        bluetoothDisconnectCheckRunnable = checkRunnable
+        main.postDelayed(checkRunnable, BLUETOOTH_DISCONNECT_POLL_INTERVAL_MS)
+    }
+
+    private fun stopBluetoothDisconnectCheck() {
+        bluetoothDisconnectCheckRunnable?.let { main.removeCallbacks(it) }
+        bluetoothDisconnectCheckRunnable = null
+    }
+
+    fun isBluetoothDeviceConnected(address: String?): Boolean {
+        return runCatching {
+            val bm = app.getSystemService(android.bluetooth.BluetoothManager::class.java) ?: return true
+            val adapter = bm.adapter ?: return true
+            if (!adapter.isEnabled) return false
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                app.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return true
+            }
+
+            val adapterConnState = runCatching {
+                val m = adapter.javaClass.getMethod("getConnectionState")
+                m.invoke(adapter) as? Int
+            }.getOrNull()
+
+            if (adapterConnState == android.bluetooth.BluetoothAdapter.STATE_DISCONNECTED) {
+                return false
+            }
+
+            if (address.isNullOrEmpty() || address == BluetoothRule.ANY_DEVICE) {
+                if (adapterConnState != null) {
+                    return adapterConnState == android.bluetooth.BluetoothAdapter.STATE_CONNECTED ||
+                        adapterConnState == android.bluetooth.BluetoothAdapter.STATE_CONNECTING
+                }
+                val a2dp = adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP)
+                if (a2dp == android.bluetooth.BluetoothProfile.STATE_CONNECTED) return true
+                val headset = adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET)
+                if (headset == android.bluetooth.BluetoothProfile.STATE_CONNECTED) return true
+                return true
+            }
+
+            val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return true
+
+            val reflectConnected = runCatching {
+                val m = device.javaClass.getMethod("isConnected")
+                m.invoke(device) as? Boolean
+            }.getOrNull()
+            if (reflectConnected != null) {
+                return reflectConnected
+            }
+
+            val a2dp = adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP)
+            if (a2dp == android.bluetooth.BluetoothProfile.STATE_CONNECTED) return true
+
+            val headset = adapter.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET)
+            if (headset == android.bluetooth.BluetoothProfile.STATE_CONNECTED) return true
+
+            val gatt = bm.getConnectionState(device, android.bluetooth.BluetoothProfile.GATT)
+            if (gatt == android.bluetooth.BluetoothProfile.STATE_CONNECTED) return true
+
+            true
+        }.getOrDefault(true)
     }
 
     /** Holds a look for as long as [pkg] is in the foreground. */
@@ -1501,36 +1786,38 @@ class Store private constructor(private val app: Context) {
     /** The look currently being tested, so the hero can show it instead of the ambient look. */
     private val _previewLook = MutableStateFlow<Ambient?>(null)
     val previewLook: StateFlow<Ambient?> = _previewLook.asStateFlow()
+    private var previewExpiry: Runnable? = null
 
-    /** One-off preview used by the Test buttons. */
-    fun preview(pattern: Pattern, color: Int, speedMs: Int, brightness: Float, durationMs: Int = 4000) {
-        holdAlert(
-            alert = Bridge.alertJson(
-                Bridge.nextAlertId(), pattern, color, durationMs, speedMs, brightness,
-                AlertSource.PREVIEW,
-            ),
-            durationMs = durationMs,
-            arm = true,                // the user asked for this one, so it may open a window
-            preview = Ambient(
+    /** On-screen UI preview for the Dashboard hero (does not trigger physical LEDs). */
+    fun preview(pattern: Pattern, color: Int, speedMs: Int, brightness: Float = 1f, durationMs: Int = 4000) {
+        onMain {
+            previewExpiry?.let { main.removeCallbacks(it) }
+            _previewLook.value = Ambient(
                 pattern = pattern, color = color, speedMs = speedMs, brightness = brightness,
-            ),
-            source = AlertSource.PREVIEW,
-        )
+            )
+            val r = Runnable {
+                previewExpiry = null
+                _previewLook.value = null
+            }
+            previewExpiry = r
+            main.postDelayed(r, durationMs.toLong())
+        }
     }
 
     /**
-     * Kills a running preview. Called when the app leaves the foreground: a test the user started by
-     * hand must never outlive the screen they started it from.
-     *
-     * Only a preview. A notification alert is exactly what should keep running once the app is out of
-     * sight, so backgrounding must leave it alone.
+     * Kills a running preview. Called when the app leaves the foreground.
      */
     fun stopPreview() {
-        if (!alertIsPreview) return
-        alertExpiry?.let { main.removeCallbacks(it) }
-        alertExpiry = null
-        // clears the test immediately, and does not hand ambient a fresh window on the way out
-        releaseAlert()
+        onMain {
+            previewExpiry?.let { main.removeCallbacks(it) }
+            previewExpiry = null
+            _previewLook.value = null
+            if (alertIsPreview) {
+                alertExpiry?.let { main.removeCallbacks(it) }
+                alertExpiry = null
+                releaseAlert()
+            }
+        }
     }
 
     /** Battery level from the sticky broadcast — no receiver to keep alive. */
@@ -1545,17 +1832,14 @@ class Store private constructor(private val app: Context) {
         return if (charging) 100 else level * 100 / scale
     }
 
-    private fun inQuietWindow(nowMin: Int): Boolean {
-        val start = _quietStart.value
-        val end = _quietEnd.value
-        if (start == end) return false
-        return if (start < end) nowMin in start until end
-        else nowMin >= start || nowMin < end       // window crosses midnight
-    }
-
-    private fun nowMinutes(): Int {
-        val cal = java.util.Calendar.getInstance()
-        return cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+    /** Actual battery level regardless of charging status, for displays and alerts. */
+    fun rawBatteryPct(): Int {
+        val i = app.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            ?: return 100
+        val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1)
+        if (level < 0 || scale <= 0) return 100
+        return (level * 100 / scale).coerceIn(0, 100)
     }
 
     private fun screenOn(): Boolean =
@@ -1603,9 +1887,6 @@ class Store private constructor(private val app: Context) {
         screenOn = screenOn(),
         faceDownOnly = _faceDownOnly.value,
         faceDown = isFaceDownNow(),
-        quietEnabled = _quietEnabled.value,
-        quietDim = _quietDim.value,
-        inQuietWindow = inQuietWindow(nowMinutes()),
         saverGuard = _saverGuard.value,
         powerSaveMode = powerSaveMode(),
         batteryGuard = _batteryGuard.value,
@@ -1617,19 +1898,8 @@ class Store private constructor(private val app: Context) {
     /** Why the array must stay dark right now, or null. */
     private fun suppressionNow(): Suppression? = guardState().suppression()
 
-    /** Scale applied to every frame — below 1 only inside a dimmed quiet window. */
-    private fun dimFactor(): Float =
-        if (_quietEnabled.value && _quietDim.value && inQuietWindow(nowMinutes())) {
-            _quietDimPct.value / 100f
-        } else {
-            1f
-        }
-
-    /** True while a dimmed quiet window is in effect, for the UI to explain itself. */
-    fun inDimmedWindow(): Boolean = dimFactor() < 1f
-
     /**
-     * Re-checks screen, clock and battery, and re-pushes if the answer changed.
+     * Re-checks screen and battery, and re-pushes if the answer changed.
      *
      * [armOnRelease] is for the screen going off: that is the moment the user wants the array back, so
      * it starts a fresh auto-off window. The duty-cycle guard still bounds the total.
@@ -1674,7 +1944,7 @@ class Store private constructor(private val app: Context) {
             pendingHandoff = PendingOutput(enabled, alert, arm, nextRequestId)
             return
         }
-        // quiet hours and the battery guard override the master switch, and hand the array back to
+        // The battery guard overrides the master switch, and hands the array back to
         // the system rather than merely blanking it, so the system's own alerts still work
         val guards = guardState()
         val suppressed = guards.suppression()
@@ -1696,8 +1966,8 @@ class Store private constructor(private val app: Context) {
         if (pendingManualBlackClearRequestId != null && effectiveManualRequestId == null) {
             abandonManualCleanupRequest(pendingManualBlackClearRequestId)
         }
-        val privacyAllowed = enabled && guards.alertSuppression() == null &&
-            _privacyRules.value.any { it.enabled }
+        val privacyObserverAllowed = enabled && _privacyRules.value.any { it.enabled }
+        val privacyAllowed = privacyObserverAllowed && guards.privacySuppression() == null
         val active = backend()
         val previous = drivingTransport
         if (handoffTarget != null) {
@@ -1746,7 +2016,7 @@ class Store private constructor(private val app: Context) {
         ) {
             val idle = Bridge.stateJson(
                 false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-                arm = false, dim = dimFactor(), privacyRules = emptyList(),
+                arm = false, privacyRules = emptyList(),
                 privacyObserverEnabled = false, privacyOutputEnabled = false,
                 stateRevision = ++stateRevision,
             )
@@ -1769,7 +2039,7 @@ class Store private constructor(private val app: Context) {
         ) {
             val idle = Bridge.stateJson(
                 false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-                arm = false, dim = dimFactor(), privacyRules = emptyList(),
+                arm = false, privacyRules = emptyList(),
                 privacyObserverEnabled = false, privacyOutputEnabled = false,
                 stateRevision = ++stateRevision,
             )
@@ -1827,9 +2097,9 @@ class Store private constructor(private val app: Context) {
         val revision = ++stateRevision
         val json = Bridge.stateJson(
             rendererEnabled,
-            _priority.value, _ambient.value, alert, _ambientTimeoutMs.value, arm, dimFactor(),
+            _priority.value, _ambient.value, alert, _ambientTimeoutMs.value, arm,
             privacyRules = _privacyRules.value,
-            privacyObserverEnabled = privacyAllowed,
+            privacyObserverEnabled = privacyObserverAllowed,
             privacyOutputEnabled = privacyAllowed,
             stateRevision = revision,
             manualBlackClearRequestId = effectiveManualRequestId,
@@ -1874,7 +2144,7 @@ class Store private constructor(private val app: Context) {
         val generation = ++coldDiscoveryGeneration
         val idle = Bridge.stateJson(
             false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-            arm = false, dim = dimFactor(), privacyRules = emptyList(),
+            arm = false, privacyRules = emptyList(),
             privacyObserverEnabled = false, privacyOutputEnabled = false,
             stateRevision = ++stateRevision,
         )
@@ -1918,7 +2188,7 @@ class Store private constructor(private val app: Context) {
     private fun holdStaleRendererDark(active: Backend, status: HelperStatus) {
         val idle = Bridge.stateJson(
             false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-            arm = false, dim = dimFactor(), privacyRules = emptyList(),
+            arm = false, privacyRules = emptyList(),
             privacyObserverEnabled = false, privacyOutputEnabled = false,
             stateRevision = ++stateRevision,
         )
@@ -1937,7 +2207,7 @@ class Store private constructor(private val app: Context) {
     ) {
         val idle = Bridge.stateJson(
             false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-            arm = false, dim = dimFactor(), privacyRules = emptyList(),
+            arm = false, privacyRules = emptyList(),
             privacyObserverEnabled = false, privacyOutputEnabled = false,
             stateRevision = ++stateRevision,
         )
@@ -2120,7 +2390,7 @@ class Store private constructor(private val app: Context) {
             postExitCleanupShizukuConnectionGeneration = expectedShizukuGeneration
             val cleanup = Bridge.stateJson(
                 false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-                arm = false, dim = dimFactor(), privacyRules = emptyList(),
+                arm = false, privacyRules = emptyList(),
                 privacyObserverEnabled = false, privacyOutputEnabled = false,
                 stateRevision = revision,
                 manualBlackClearRequestId = requestId,
@@ -2463,7 +2733,7 @@ class Store private constructor(private val app: Context) {
         val idleRevision = ++stateRevision
         val idle = Bridge.stateJson(
             false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-            arm = false, dim = dimFactor(), privacyRules = emptyList(),
+            arm = false, privacyRules = emptyList(),
             privacyObserverEnabled = false, privacyOutputEnabled = false,
             stateRevision = idleRevision,
         )
@@ -2639,7 +2909,7 @@ class Store private constructor(private val app: Context) {
     private fun standDown(driving: Transport) {
         val idle = Bridge.stateJson(
             false, _priority.value, _ambient.value, null, _ambientTimeoutMs.value,
-            arm = false, dim = dimFactor(),
+            arm = false,
             privacyRules = emptyList(),
             privacyObserverEnabled = false,
             privacyOutputEnabled = false,
@@ -2669,7 +2939,6 @@ class Store private constructor(private val app: Context) {
             alert = null,
             ambientTimeoutMs = _ambientTimeoutMs.value,
             arm = false,
-            dim = dimFactor(),
             privacyRules = emptyList(),
             privacyObserverEnabled = false,
             privacyOutputEnabled = false,
@@ -3008,14 +3277,24 @@ class Store private constructor(private val app: Context) {
     }
 
     private fun loadPrivacyRules(): List<PrivacyRule> =
-        prefs.getString("privacyRules", null)?.let { raw ->
+        (prefs.getString("privacyRules", null)?.let { raw ->
             runCatching {
                 val a = JSONArray(raw)
                 (0 until a.length()).mapNotNull { i ->
                     runCatching { PrivacyRule.fromJson(a.getJSONObject(i)) }.getOrNull()
                 }
             }.getOrNull()
-        } ?: emptyList()
+        } ?: emptyList()).map { rule ->
+            if (rule.activity == PrivacyActivity.MICROPHONE && rule.pkg == RECORDER_PACKAGE) {
+                rule.copy(
+                    pattern = Pattern.BREATHE,
+                    color = 0xFFFF1744.toInt(),
+                    speedMs = 500,
+                    lightMs = 1000,
+                    cooldownMs = 5000,
+                )
+            } else rule
+        }
 
     private fun savePrivacyRules() {
         val a = JSONArray()
@@ -3028,7 +3307,16 @@ class Store private constructor(private val app: Context) {
             runCatching {
                 val a = JSONArray(raw)
                 (0 until a.length()).mapNotNull { i ->
-                    runCatching { BluetoothRule.fromJson(a.getJSONObject(i)) }.getOrNull()
+                    runCatching {
+                        var rule = BluetoothRule.fromJson(a.getJSONObject(i))
+                        if (rule.event == BluetoothEvent.CONNECT && rule.pattern == Pattern.PULSE) {
+                            rule = rule.copy(pattern = Pattern.WAVE)
+                        }
+                        if (rule.event == BluetoothEvent.CONNECT && rule.durationMs == 8000) {
+                            rule = rule.copy(durationMs = 4000)
+                        }
+                        rule
+                    }.getOrNull()
                 }
             }.getOrNull()
         } ?: emptyList()
@@ -3098,6 +3386,8 @@ class Store private constructor(private val app: Context) {
 
     companion object {
         private const val TAG = "HiLightStore"
+        const val RECORDER_PACKAGE = "com.google.android.apps.recorder"
+        const val BLUETOOTH_DISCONNECT_POLL_INTERVAL_MS = 500L
 
         /** How many peeks the inspector keeps — enough to cover the last minute of a busy phone. */
         private const val MAX_PEEKS = 30

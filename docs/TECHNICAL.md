@@ -65,9 +65,8 @@ HiLight Studio (normal app)                    privileged renderer (uid 0 or 200
                                                 shared core: Engine + Renderer + LightsBackend
 ```
 
-The normal app has one manual network path: tapping **Check for updates** fetches the public release
-list from GitHub. It does not run in the background and does not send rule, notification, renderer,
-or device state.
+The app has no network access or internet permissions. It operates entirely offline and does not
+send rule, notification, renderer, or device state anywhere.
 
 **Root transport (automatic when available).** The app checks for `su` without elevating. When
 HiLight is turned on, it asks the root manager once, stages a release document, cooperatively stops
@@ -141,8 +140,10 @@ continuous sensor delivery to ordinary background apps, which is why the foregro
 the feature rather than an optional optimisation.
 
 `FaceDownDetector` normalises gravity's Z axis, requires a stable 400 ms reading, and uses separate
-enter/exit thresholds to avoid rapid switching near the edge angle. Readings outside a plausible
-gravity magnitude are treated as motion and reset the settling window. Only a fresh stable
+enter/exit thresholds to avoid rapid switching near the edge angle. It also requires the proximity
+sensor to confirm the device is resting against a surface (near), preventing false positives when holding
+the phone upside down or using it while lying down. Readings outside a plausible gravity magnitude or
+with the proximity sensor far/uncovered are treated as motion or not face-down. Only a fresh stable
 `FACE_DOWN` result opens the gate. Missing sensor data, service startup failure, and readings older
 than five seconds all fail closed.
 
@@ -151,7 +152,7 @@ produces the normal `enabled=false` renderer document, preserving session releas
 handoff, and stale-renderer fencing. A face-down-gated notification is checked once in the listener
 and again on Store's main thread; lifting the phone while it is active releases it immediately through
 the same alert cleanup path. A finite manual Test preview bypasses only this position gate so the
-person can see the preview while holding the phone; quiet-hours and power guards still apply.
+person can see the preview while holding the phone; power and safety guards still apply.
 
 ## The device illustration
 

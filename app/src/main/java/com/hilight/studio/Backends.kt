@@ -488,13 +488,19 @@ class ShizukuBackend(private val ctx: Context) : Backend {
             }
         }
 
+    private var hasRequestedPermissionOnStartup = false
+
     init {
         Shizuku.addRequestPermissionResultListener(permissionListener)
-        Shizuku.addBinderReceivedListenerSticky { refresh() }
+        Shizuku.addBinderReceivedListenerSticky {
+            refresh()
+            requestPermissionIfNeeded()
+        }
         Shizuku.addBinderDeadListener {
             handleManagerBinderDeath()
         }
         refresh()
+        requestPermissionIfNeeded()
     }
 
     fun isInstalled(): Boolean = runCatching {
@@ -570,6 +576,16 @@ class ShizukuBackend(private val ctx: Context) : Backend {
         }
         if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bind()
         else Shizuku.requestPermission(PERMISSION_REQUEST)
+    }
+
+    /** Requests Shizuku permission on app launch if running and not yet authorized. */
+    fun requestPermissionIfNeeded() {
+        if (!hasRequestedPermissionOnStartup && Shizuku.pingBinder() &&
+            Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED
+        ) {
+            hasRequestedPermissionOnStartup = true
+            requestPermission()
+        }
     }
 
     private fun bind() {

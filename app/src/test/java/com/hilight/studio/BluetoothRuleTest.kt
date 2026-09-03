@@ -24,9 +24,18 @@ class BluetoothRuleTest {
         assertEquals("00:11:22:33:44:55", connect.deviceAddress)
         assertEquals("Pixel Buds", connect.deviceName)
         assertEquals(BluetoothEvent.CONNECT, connect.event)
+        assertEquals(Pattern.WAVE, connect.pattern)
+        assertEquals(Pattern.PULSE, disconnect.pattern)
         assertEquals("00:11:22:33:44:55|CONNECT", connect.id)
         assertEquals("00:11:22:33:44:55|DISCONNECT", disconnect.id)
         assertFalse(connect.isAnyDevice)
+    }
+
+    @Test
+    fun `default connect rule uses wave pattern and 4s duration`() {
+        val rule = BluetoothRule()
+        assertEquals(Pattern.WAVE, rule.pattern)
+        assertEquals(4_000, rule.durationMs)
     }
 
     @Test
@@ -86,6 +95,7 @@ class BluetoothRuleTest {
 
         val parsed = BluetoothRule.fromJson(malformed)
         assertEquals(BluetoothEvent.CONNECT, parsed.event)
+        assertEquals(Pattern.WAVE, parsed.pattern)
         assertEquals(Limits.RULE_MAX_MS, parsed.durationMs)
         assertEquals(100, parsed.speedMs)
         assertEquals(1.0f, parsed.brightness, 0.001f)
